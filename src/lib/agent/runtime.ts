@@ -7,6 +7,9 @@ import { applyActions, placeGeneratedImage } from "./applyActions";
 import type { DesignAction, GenerateGraphicAction } from "./actions";
 import { getImageProvider } from "./image";
 import { buildImagePrompt } from "./image/imagePrompt";
+import { findArea } from "./printAreas";
+import { useDesignStore } from "@/lib/store/designStore";
+import { removeBackground } from "@/lib/image/removeBackground";
 
 /**
  * Runtime wiring for the AI assistant.
@@ -126,7 +129,15 @@ export interface GenerationResult {
 export async function runGeneration(
   action: GenerateGraphicAction,
 ): Promise<GenerationResult> {
-  const imagePrompt = buildImagePrompt(action.prompt);
+  // Tell the image model what it's printing on and where.
+  const design = useDesignStore.getState().design;
+  const area = action.area ? findArea(action.area, design.garment) : null;
+  const view = area?.view ?? action.view ?? design.view;
+  const imagePrompt = buildImagePrompt(action.prompt, {
+    garment: design.garment,
+    fabricColor: design.garmentColor,
+    placement: area ? area.label.toLowerCase() : `${view} center`,
+  });
 
   try {
     const result = await getImageProvider().generate({
@@ -134,17 +145,23 @@ export async function runGeneration(
       size: action.size ? Math.round(action.size * 2) : 512,
     });
 
-    placeGeneratedImage(result.src, result.label, {
+    // Cut the flat background away so the art prints onto the fabric instead
+    // of sitting on it as a square. Never fatal: fall back to the original.
+    const cut = await removeBackground(result.src).catch(() => null);
+
+    placeGeneratedImage(cut?.src ?? result.src, result.label, {
       view: action.view,
       x: action.x,
       y: action.y,
       size: action.size ?? 240,
       ...(action.area ? { area: action.area } : {}),
+      ...(cut ? { aspect: cut.width / cut.height } : {}),
+      ...(cut?.removed ? { originalSrc: result.src } : {}),
     });
 
     return {
       ok: true,
-      summary: `Generated & placed "${result.label}"`,
+      summary: `Generated & placed "${result.label}"${cut?.removed ? " (background removed)" : ""}`,
       imagePrompt,
     };
   } catch (err) {

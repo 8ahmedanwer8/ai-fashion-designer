@@ -21,6 +21,7 @@ export type DesignActionType =
   | "setFont"
   | "moveElement"
   | "resizeElement"
+  | "rotateElement"
   | "deleteElement"
   | "applyLayout"
   | "addPlaceholderGraphic"
@@ -143,6 +144,14 @@ export interface ResizeElementAction {
   scale?: number;
 }
 
+/** Rotate an element: `angle` sets it absolutely, `by` adds to it (degrees, clockwise). */
+export interface RotateElementAction {
+  type: "rotateElement";
+  target: ElementSelector;
+  angle?: number;
+  by?: number;
+}
+
 export interface DeleteElementAction {
   type: "deleteElement";
   target: ElementSelector;
@@ -198,6 +207,7 @@ export type DesignAction =
   | SetFontAction
   | MoveElementAction
   | ResizeElementAction
+  | RotateElementAction
   | DeleteElementAction
   | ApplyLayoutAction
   | AddPlaceholderGraphicAction
@@ -225,6 +235,7 @@ export const ACTION_TYPES: DesignActionType[] = [
   "setFont",
   "moveElement",
   "resizeElement",
+  "rotateElement",
   "deleteElement",
   "applyLayout",
   "addPlaceholderGraphic",

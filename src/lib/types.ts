@@ -29,6 +29,8 @@ interface BaseElement {
   height: number;
   /** Stacking order — higher renders on top. */
   zIndex: number;
+  /** Clockwise rotation in degrees around the box center (default 0). */
+  rotation?: number;
 }
 
 /** Fonts in the library (see lib/fonts/registry.ts). */
@@ -63,6 +65,8 @@ export interface ImageElement extends BaseElement {
   src: string;
   /** Human-friendly label shown in the layers panel. */
   name: string;
+  /** The image before background removal, so it can be restored. */
+  originalSrc?: string;
 }
 
 export type DesignElement = TextElement | ImageElement;

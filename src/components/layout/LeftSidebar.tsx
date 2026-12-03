@@ -9,6 +9,7 @@ import { useDesignStore } from "@/lib/store/designStore";
 import { GarmentControls } from "@/components/panels/GarmentControls";
 import { LayersPanel } from "@/components/panels/LayersPanel";
 import { TextControls } from "@/components/panels/TextControls";
+import { ImageControls } from "@/components/panels/ImageControls";
 
 /**
  * Left sidebar — garment settings, element creation, and the layers list.
@@ -48,7 +49,7 @@ export function LeftSidebar() {
   return (
     <aside className="flex h-full w-72 shrink-0 flex-col border-r border-border bg-surface">
       <ScrollArea className="flex-1 px-4 py-5">
-        <SelectedTextPanel />
+        <SelectedElementPanel />
         <GarmentControls />
 
         <Separator className="my-5" />
@@ -91,16 +92,15 @@ export function LeftSidebar() {
   );
 }
 
-/** Context panel: shown at the top while a text layer is selected. */
-function SelectedTextPanel() {
-  const isText = useDesignStore(
-    (s) =>
-      s.design.elements.find((el) => el.id === s.selectedElementId)?.type === "text",
+/** Context panel: shown at the top while a layer is selected. */
+function SelectedElementPanel() {
+  const selected = useDesignStore((s) =>
+    s.design.elements.find((el) => el.id === s.selectedElementId),
   );
-  if (!isText) return null;
+  if (!selected) return null;
   return (
     <>
-      <TextControls />
+      {selected.type === "text" ? <TextControls /> : <ImageControls el={selected} />}
       <Separator className="my-5" />
     </>
   );

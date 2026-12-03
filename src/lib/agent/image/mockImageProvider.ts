@@ -51,7 +51,8 @@ function buildArtSvg(prompt: string, size: number): string {
   const len = Math.max(1, safe.length);
   const captionSize = Math.min(size / 16, (size * 0.84 - 2 * len) / (0.72 * len));
 
-  // Background gradient + a ring of generated shapes + a caption.
+  // A cluster of generated shapes + a caption, on a TRANSPARENT background
+  // (like real art after background removal).
   let body = "";
   for (let i = 0; i < shapes; i++) {
     const seed = hash(prompt + i);
@@ -78,9 +79,7 @@ function buildArtSvg(prompt: string, size: number): string {
     </linearGradient>
     <filter id="blur"><feGaussianBlur stdDeviation="${size / 60}" /></filter>
   </defs>
-  <rect width="${size}" height="${size}" fill="url(#bg)" rx="${size / 20}" />
   <g filter="url(#blur)">${body}</g>
-  <rect x="6" y="6" width="${size - 12}" height="${size - 12}" rx="${size / 22}" fill="none" stroke="hsl(${hue} 90% 70%)" stroke-width="2" opacity="0.6" />
   <text x="${size / 2}" y="${size - size / 8}" fill="#ffffff" font-family="Inter, sans-serif" font-size="${captionSize.toFixed(1)}" font-weight="800" text-anchor="middle" style="letter-spacing:2px">${safe}</text>
   <text x="${size / 2}" y="${size - size / 8 + size / 22}" fill="hsl(${hue} 90% 80%)" font-family="monospace" font-size="${size / 36}" text-anchor="middle" opacity="0.7">AI · MOCK RENDER</text>
 </svg>`;

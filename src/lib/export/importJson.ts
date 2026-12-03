@@ -117,6 +117,7 @@ function validateElement(value: unknown, index: number): DesignElement {
     width: num("width", 100),
     height: num("height", 100),
     zIndex: num("zIndex", index + 1),
+    ...(typeof el.rotation === "number" && el.rotation ? { rotation: el.rotation as number } : {}),
   };
 
   if (el.type === "image") {
@@ -128,6 +129,7 @@ function validateElement(value: unknown, index: number): DesignElement {
       type: "image",
       src: el.src,
       name: str("name", "Imported image"),
+      ...(typeof el.originalSrc === "string" ? { originalSrc: el.originalSrc } : {}),
     };
   }
 

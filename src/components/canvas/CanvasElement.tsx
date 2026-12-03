@@ -119,6 +119,7 @@ export function CanvasElement({ element, scale }: CanvasElementProps) {
         width: element.width,
         height: element.height,
         zIndex: element.zIndex,
+        transform: element.rotation ? `rotate(${element.rotation}deg)` : undefined,
       }}
       className={[
         "absolute flex items-center justify-center touch-none",

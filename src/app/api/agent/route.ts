@@ -45,47 +45,53 @@ export async function POST(req: Request) {
     );
   }
 
+  const messages = [
+    { role: "system", content: buildSystemPrompt() },
+    // Recent conversation, so follow-ups like "make it bigger" resolve.
+    ...sanitizeHistory(body.history),
+    // The CURRENT design snapshot always comes last (it reflects all prior
+    // actions) followed by the new user message.
+    { role: "user", content: describeDesign(design) },
+    { role: "user", content: message },
+  ];
+
   try {
-    const upstream = await fetch(`${cfg.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: upstreamHeaders(cfg),
-      body: JSON.stringify({
-        model: cfg.model,
-        temperature: 0.2,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: buildSystemPrompt() },
-          // Recent conversation, so follow-ups like "make it bigger" resolve.
-          ...sanitizeHistory(body.history),
-          // The CURRENT design snapshot always comes last (it reflects all
-          // prior actions) followed by the new user message.
-          { role: "user", content: describeDesign(design) },
-          { role: "user", content: message },
-        ],
-      }),
-    });
+    // Models occasionally answer with prose around (or instead of) the JSON.
+    // Parse leniently, and retry once before giving up.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const upstream = await fetch(`${cfg.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: upstreamHeaders(cfg),
+        body: JSON.stringify({
+          model: cfg.model,
+          temperature: attempt === 0 ? 0.2 : 0,
+          response_format: { type: "json_object" },
+          messages,
+        }),
+      });
 
-    if (!upstream.ok) {
-      const text = await upstream.text().catch(() => "");
-      return NextResponse.json(
-        { error: `Upstream provider error: ${text || upstream.status}` },
-        { status: 502 },
-      );
-    }
+      if (!upstream.ok) {
+        const text = await upstream.text().catch(() => "");
+        return NextResponse.json(
+          { error: `Upstream provider error: ${text || upstream.status}` },
+          { status: 502 },
+        );
+      }
 
-    const data = await upstream.json();
-    const content: string = data?.choices?.[0]?.message?.content ?? "{}";
-
-    let parsed: { reply?: string; actions?: unknown };
-    try {
-      parsed = JSON.parse(stripCodeFence(content));
-    } catch {
-      parsed = { reply: content, actions: [] };
+      const data = await upstream.json();
+      const content: string = data?.choices?.[0]?.message?.content ?? "";
+      const parsed = parseModelJson(content);
+      if (parsed) {
+        return NextResponse.json({
+          reply: typeof parsed.reply === "string" ? parsed.reply : "",
+          actions: Array.isArray(parsed.actions) ? parsed.actions : [],
+        });
+      }
     }
 
     return NextResponse.json({
-      reply: parsed.reply ?? "",
-      actions: Array.isArray(parsed.actions) ? parsed.actions : [],
+      reply: "Sorry, I garbled that response. Could you try asking again?",
+      actions: [],
     });
   } catch (err) {
     return NextResponse.json(
@@ -93,6 +99,28 @@ export async function POST(req: Request) {
       { status: 500 },
     );
   }
+}
+
+/**
+ * Pull the { reply, actions } object out of a model response: plain JSON,
+ * JSON in a code fence, or JSON with prose before/after it.
+ */
+function parseModelJson(content: string): { reply?: unknown; actions?: unknown } | null {
+  const candidates = [stripCodeFence(content)];
+  const first = content.indexOf("{");
+  const last = content.lastIndexOf("}");
+  if (first >= 0 && last > first) candidates.push(content.slice(first, last + 1));
+  for (const text of candidates) {
+    try {
+      const value = JSON.parse(text);
+      if (value && typeof value === "object" && ("actions" in value || "reply" in value)) {
+        return value;
+      }
+    } catch {
+      // try the next candidate
+    }
+  }
+  return null;
 }
 
 /**

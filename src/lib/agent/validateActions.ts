@@ -90,6 +90,19 @@ function validateOne(item: unknown, index: number): OneResult {
         return fail(index, "setGarmentColor needs a valid color string.");
       return ok({ type, color: a.color as string });
 
+    case "rotateElement": {
+      if (!isSelector(a.target))
+        return fail(index, "rotateElement needs a valid target.");
+      if (!isNum(a.angle) && !isNum(a.by))
+        return fail(index, "rotateElement needs angle or by (degrees).");
+      return ok({
+        type,
+        target: a.target as string,
+        ...(isNum(a.angle) ? { angle: a.angle as number } : {}),
+        ...(isNum(a.by) ? { by: a.by as number } : {}),
+      });
+    }
+
     case "setFont": {
       if (!isSelector(a.target))
         return fail(index, "setFont needs a valid target.");

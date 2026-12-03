@@ -14,7 +14,16 @@ function escapeXml(str: string): string {
     .replace(/'/g, "&apos;");
 }
 
+/** Element markup, rotated around its box center like the canvas. */
 function renderElement(el: DesignElement): string {
+  const markup = renderElementBody(el);
+  if (!el.rotation) return markup;
+  const cx = el.x + el.width / 2;
+  const cy = el.y + el.height / 2;
+  return `<g transform="rotate(${el.rotation} ${cx} ${cy})">${markup}</g>`;
+}
+
+function renderElementBody(el: DesignElement): string {
   if (el.type === "image") {
     // src is a base64 data URL, embeds directly.
     return `<image x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" href="${el.src}" preserveAspectRatio="xMidYMid meet" />`;

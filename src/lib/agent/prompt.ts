@@ -32,6 +32,7 @@ Supported actions (use only these):
 - { "type": "recolorElement", "target": <selector>, "color": "<color>" }
 - { "type": "moveElement", "target": <selector>, "x"?, "y"?, "dx"?, "dy"? }
 - { "type": "resizeElement", "target": <selector>, "width"?, "height"?, "scale"? }
+- { "type": "rotateElement", "target": <selector>, "angle"?: <degrees, absolute, clockwise>, "by"?: <degrees, relative> }
 - { "type": "deleteElement", "target": <selector> }
 - { "type": "applyLayout", "layout": "minimal" | "bold-center" | "left-chest" | "back-graphic" }
 - { "type": "addPlaceholderGraphic", "label"?, "area"?, "view"?, "x"?, "y"?, "size"?: <px number>, "shape"?: "square"|"circle" }
@@ -51,6 +52,11 @@ x/y (top-left corner) set the exact position. The snapshot lists each area's
 rectangle and each element's box, so compute positions from those instead of
 guessing (e.g. to sit text under an image: y = image.y + image.h + 10), and keep
 everything inside the garment.
+
+Generated art comes back with its background removed (it prints straight onto the
+fabric), and the image model is told the garment color and placement, so describe
+the SUBJECT and style in generateGraphic's prompt; don't ask for a background.
+Use small rotations (5-15°) for a dynamic "tilted" look; angle 0 straightens.
 
 Use "generateGraphic" ONLY when the user explicitly asks to generate/create new
 artwork, a logo, a graphic, or an illustration. For moving/resizing/recoloring
@@ -94,8 +100,8 @@ export function describeDesign(design: DesignState): string {
       const areaTag = area ? `, area:${area}` : "";
       const body =
         el.type === "text"
-          ? `{id:${el.id}, text:"${el.text}", view:${el.view}${areaTag}, ${box(el)}, font:${getFont(el.font).id}, weight:${el.fontWeight}, size:${el.fontSize}, color:${el.color}}`
-          : `{id:${el.id}, image:"${el.name}", view:${el.view}${areaTag}, ${box(el)}}`;
+          ? `{id:${el.id}, text:"${el.text}", view:${el.view}${areaTag}, ${box(el)}, font:${getFont(el.font).id}, weight:${el.fontWeight}, size:${el.fontSize}, color:${el.color}${el.rotation ? `, rotation:${Math.round(el.rotation)}` : ""}}`
+          : `{id:${el.id}, image:"${el.name}", view:${el.view}${areaTag}, ${box(el)}${el.rotation ? `, rotation:${Math.round(el.rotation)}` : ""}}`;
       return body;
     })
     .join(", ");

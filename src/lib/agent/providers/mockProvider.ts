@@ -124,6 +124,15 @@ export class MockProvider implements AgentProvider {
     const moveIntent = detectMove(msg, implicitTarget);
     if (moveIntent) actions.push(moveIntent);
 
+    // --- Rotate / tilt / straighten ---
+    if (/\b(straighten|level|upright)\b/.test(msg)) {
+      actions.push({ type: "rotateElement", target: implicitTarget, angle: 0 });
+    } else if (/\b(rotate|tilt|angle|slant)\b/.test(msg)) {
+      const deg = Number(msg.match(/(-?\d+)\s*(?:deg|degrees|°)/)?.[1] ?? 12);
+      const ccw = /\b(left|counter|anti)/.test(msg) ? -1 : 1;
+      actions.push({ type: "rotateElement", target: implicitTarget, by: ccw * Math.abs(deg) });
+    }
+
     // --- Bigger / smaller ---
     const resizeIntent = detectResize(msg, implicitTarget);
     if (resizeIntent) actions.push(resizeIntent);
@@ -175,7 +184,14 @@ function resolveImplicitTarget(
   const lastAssistant = [...(history ?? [])]
     .reverse()
     .find((t) => t.role === "assistant");
-  const placedGraphic = lastAssistant?.toolCalls?.some(
+  const calls = lastAssistant?.toolCalls ?? [];
+  // "it" = whatever the last turn acted on: an explicit target first...
+  const targeted = [...calls]
+    .reverse()
+    .find((a): a is Extract<typeof a, { target: ElementSelector }> => "target" in a);
+  if (targeted) return targeted.target;
+  // ...else what it created.
+  const placedGraphic = calls.some(
     (a) => a.type === "generateGraphic" || a.type === "addPlaceholderGraphic",
   );
   return placedGraphic ? "lastImage" : "lastText";
@@ -461,6 +477,8 @@ function describeAction(a: DesignAction): string {
       return `moved the ${humanTarget(a.target)}`;
     case "resizeElement":
       return `resized the ${humanTarget(a.target)}`;
+    case "rotateElement":
+      return a.angle === 0 ? `straightened the ${humanTarget(a.target)}` : `rotated the ${humanTarget(a.target)}`;
     case "deleteElement":
       return `removed the ${humanTarget(a.target)}`;
     case "applyLayout":

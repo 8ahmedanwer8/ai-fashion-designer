@@ -7,7 +7,15 @@
  * route, but generation must work fully offline, so we keep a solid local
  * fallback here.
  */
-export function buildImagePrompt(userRequest: string): string {
+export interface PrintContext {
+  garment: "tshirt" | "hoodie";
+  /** Hex color of the panel the art is printed on. */
+  fabricColor: string;
+  /** Human placement, e.g. "back center". */
+  placement?: string;
+}
+
+export function buildImagePrompt(userRequest: string, ctx?: PrintContext): string {
   let p = userRequest.trim();
 
   // Strip the imperative + placement boilerplate so the subject is the focus.
@@ -23,9 +31,60 @@ export function buildImagePrompt(userRequest: string): string {
   p = p.replace(/\s+/g, " ").trim();
 
   if (!p) p = "abstract graphic";
+  if (!ctx) {
+    return `${p}, high-detail vector-style graphic, centered composition, isolated on a plain flat background, suitable for apparel print`;
+  }
 
-  // Add print-friendly styling guidance for a garment graphic.
-  return `${p}, high-detail vector-style graphic, centered composition, clean isolated subject on a dark background, suitable for apparel print`;
+  // Garment-aware: the model designs FOR the fabric, and returns the art on a
+  // flat key background (black for dark fabric, white for light) that the
+  // client cuts away (lib/image/removeBackground). Leftover edge pixels then
+  // sit close to the fabric color instead of haloing.
+  const dark = isDark(ctx.fabricColor);
+  const fabric = `${describeColor(ctx.fabricColor)} (${ctx.fabricColor})`;
+  const garment = ctx.garment === "tshirt" ? "t-shirt" : "hoodie";
+  const key = dark ? "pure black (#000000)" : "pure white (#FFFFFF)";
+  return (
+    `${p}. Apparel print artwork for the ${ctx.placement ?? "front"} of a ${fabric} ${garment}: ` +
+    `bold, clean, high-contrast colors chosen to stand out on that fabric, crisp edges suitable for screen printing. ` +
+    `One isolated graphic, centered, filling most of the frame, on a perfectly flat solid ${key} background: ` +
+    `no scene, no texture, no gradient, no shadow, no frame, no border, no garment mockup.`
+  );
+}
+
+/** Rough perceived darkness (mirrors garmentSvg.isDarkColor, no import cycle). */
+function isDark(hex: string): boolean {
+  const c = hex.replace("#", "");
+  const full = c.length === 3 ? c.split("").map((x) => x + x).join("") : c;
+  if (!/^[0-9a-f]{6}$/i.test(full)) return true;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.5;
+}
+
+/** "dark green", "light grey", ... — words an image model understands. */
+export function describeColor(hex: string): string {
+  const c = hex.replace("#", "");
+  const full = c.length === 3 ? c.split("").map((x) => x + x).join("") : c;
+  if (!/^[0-9a-f]{6}$/i.test(full)) return "colored";
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const sat = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
+  const tone = l < 0.25 ? "dark " : l > 0.75 ? "light " : "";
+  if (sat < 0.15) return l < 0.12 ? "black" : l > 0.92 ? "white" : `${tone}grey`;
+  let hue = 0;
+  if (max === r) hue = ((g - b) / (max - min)) % 6;
+  else if (max === g) hue = (b - r) / (max - min) + 2;
+  else hue = (r - g) / (max - min) + 4;
+  hue = (hue * 60 + 360) % 360;
+  const names: [number, string][] = [
+    [15, "red"], [45, "orange"], [70, "yellow"], [160, "green"], [200, "teal"],
+    [255, "blue"], [290, "purple"], [335, "pink"], [360, "red"],
+  ];
+  const name = names.find(([limit]) => hue < limit)![1];
+  return `${tone}${name}`;
 }
 
 /** Detect which view the user wants the graphic placed on. */

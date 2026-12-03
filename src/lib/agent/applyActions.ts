@@ -231,6 +231,16 @@ function applyOne(action: DesignAction): string | null {
       return `Resized ${describe(el)}`;
     }
 
+    case "rotateElement": {
+      const el = resolveElement(design, action.target);
+      if (!el) return `Could not find element to rotate (${action.target})`;
+      const raw = action.angle ?? (el.rotation ?? 0) + (action.by ?? 0);
+      // Normalize to (-180, 180] so "tilt it back" math stays readable.
+      const rotation = ((((raw + 180) % 360) + 360) % 360) - 180 || 0;
+      store.updateElement(el.id, { rotation });
+      return rotation === 0 ? `Straightened ${describe(el)}` : `Rotated ${describe(el)} to ${Math.round(rotation)}°`;
+    }
+
     case "deleteElement": {
       const el = resolveElement(design, action.target);
       if (!el) return `Could not find element to delete (${action.target})`;
@@ -374,6 +384,10 @@ export function placeGeneratedImage(
     y?: number;
     size?: number;
     area?: import("./printAreas").PrintAreaId;
+    /** Width / height of the art (after trimming); 1 = square. */
+    aspect?: number;
+    /** Pre-cut-out image, kept so the background can be restored. */
+    originalSrc?: string;
   } = {},
 ): string {
   const store = useDesignStore.getState();
@@ -393,8 +407,19 @@ export function placeGeneratedImage(
     y = opts.y ?? p.y;
   }
 
-  const box = { x: clampX(x, size), y: clampY(y, size), width: size, height: size };
-  const id = store.addImage(src, label, { view, ...box });
+  // Fit the art's real aspect ratio inside the size x size square, centered.
+  const aspect = opts.aspect && Number.isFinite(opts.aspect) ? opts.aspect : 1;
+  const width = Math.round(aspect >= 1 ? size : size * aspect);
+  const height = Math.round(aspect >= 1 ? size / aspect : size);
+  x += (size - width) / 2;
+  y += (size - height) / 2;
+
+  const box = { x: clampX(x, width), y: clampY(y, height), width, height };
+  const id = store.addImage(src, label, {
+    view,
+    ...box,
+    ...(opts.originalSrc ? { originalSrc: opts.originalSrc } : {}),
+  });
 
   // Artwork goes behind type: any text it lands on is raised above it, so a
   // generated back graphic never hides the slogan the user already added.

@@ -6,6 +6,7 @@ import { applyActions } from "@/lib/agent/applyActions";
 import { FONTS, getFont } from "@/lib/fonts/registry";
 import { fontStack } from "@/lib/fonts/loaded";
 import { cn } from "@/lib/utils";
+import { RotationControl } from "./RotationControl";
 
 /**
  * Style panel for the selected text layer: content, font, weight, color.
@@ -91,6 +92,8 @@ export function TextControls() {
           />
         </label>
       </div>
+
+      <RotationControl id={el.id} rotation={el.rotation ?? 0} />
     </div>
   );
 }
