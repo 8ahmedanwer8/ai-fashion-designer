@@ -4,7 +4,7 @@
 
 ![Demo: chatting a hoodie design into existence](docs/demo.gif)
 
-<p align="center"><sub>Recorded in offline mock mode: no API keys required.</sub></p>
+<p align="center"><sub>Recorded live: Claude Haiku 5.5 drives the tool calls, Gemini 3.1 Flash Image draws the art, both via OpenRouter.</sub></p>
 
 ## Quickstart
 
@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Try: *"make this a black hoodie with a small left chest logo"*, *"generate a chrome cyberpunk logo for the back"*, *"add bold text on the back that says CYBER XI"*.
+Open http://localhost:3000. It runs offline with a built-in mock AI by default; add an [OpenRouter](https://openrouter.ai) key to go live (see below). Try: *"make this a black hoodie with a small left chest logo"*, *"generate a chrome cyberpunk logo for the back"*, *"add bold text on the back that says CYBER XI"*.
 
 ## What it does
 
@@ -35,7 +35,7 @@ Open http://localhost:3000. Try: *"make this a black hoodie with a small left ch
 - **Chat or click:** drag, resize, recolor, layer and delete by hand, or just ask. Both go through the same code path.
 - **Undo/redo** across manual and AI edits.
 - **T-shirt and hoodie mockups**, front and back, in any color.
-- **Works offline:** a built-in mock LLM and image generator; plug in any OpenAI-compatible API when you want the real thing.
+- **One key to go live:** an OpenRouter key powers both chat and image generation, or plug in any OpenAI-compatible API. Without a key it runs on a built-in mock.
 
 ## How it works
 
@@ -72,28 +72,35 @@ Next.js 14 (App Router) · React 18 · TypeScript · Zustand (+ zundo for undo/r
 - **Multi-turn context:** follow-ups like *"make it bigger"* resolve against what the last turn touched.
 - **Key safety:** API keys live only in server-side API routes; the browser never sees them.
 
-### Using a real LLM
+### Going live
 
-Works with any OpenAI-compatible chat API (OpenAI, OpenRouter, DeepSeek, Qwen, local Ollama, …). Copy `.env.example` to `.env.local`:
+The quickest path is one [OpenRouter](https://openrouter.ai) key, which covers both chat and images. Put this in `.env.local`:
 
 ```bash
+OPENROUTER_API_KEY=sk-or-...
 NEXT_PUBLIC_AGENT_PROVIDER=remote
-AGENT_API_KEY=sk-...
-AGENT_BASE_URL=https://api.openai.com/v1   # optional
-AGENT_MODEL=gpt-4o-mini                    # optional
-
-# Real image generation (optional)
 NEXT_PUBLIC_IMAGE_PROVIDER=remote
-IMAGE_API_KEY=sk-...
 ```
 
-Restart the dev server after changing `NEXT_PUBLIC_*` vars.
+Defaults: `anthropic/claude-haiku-5.5` for chat and `google/gemini-3.1-flash-image` for images (about half a cent per image). Override with `AGENT_MODEL` / `IMAGE_MODEL`.
+
+Any OpenAI-compatible API works too (OpenAI, DeepSeek, Qwen, local Ollama, …):
+
+```bash
+AGENT_API_KEY=sk-...
+AGENT_BASE_URL=https://api.openai.com/v1
+AGENT_MODEL=gpt-4o-mini
+IMAGE_API_KEY=sk-...                     # OpenAI images API (gpt-image-1)
+```
+
+Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read by the server-side API routes.
 
 ### Project structure
 
 | Path | Purpose |
 |---|---|
 | `src/app/` | Next.js pages + server API routes (the only place keys exist) |
+| `src/lib/server/providerConfig.ts` | Resolves keys, base URLs and default models (OpenRouter / OpenAI) |
 | `src/lib/types.ts` | `DesignState`: the design document schema |
 | `src/lib/store/` | Zustand stores: `designStore` (the document), `agentStore` (chat pipeline) |
 | `src/lib/agent/actions.ts` | The tool-call contract (what the LLM may emit) |
