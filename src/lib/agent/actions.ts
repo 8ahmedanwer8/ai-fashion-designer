@@ -228,9 +228,16 @@ export function formatActionParams(action: DesignAction): string {
   if (params.length === 0) return "{}";
   const parts = params.map(([key, value]) => {
     let display =
-      typeof value === "string" ? `"${value}"` : JSON.stringify(value);
+      typeof value === "string"
+        ? `"${value}"`
+        : value && typeof value === "object" && !Array.isArray(value)
+          ? `{ ${Object.entries(value as Record<string, unknown>)
+              .map(([k, v]) => `${k}: ${typeof v === "string" ? `"${v}"` : JSON.stringify(v)}`)
+              .join(", ")} }`
+          : JSON.stringify(value);
     if (display === undefined) display = String(value);
-    if (display.length > 60) display = display.slice(0, 57) + "…";
+    const max = value && typeof value === "object" ? 140 : 60;
+    if (display.length > max) display = display.slice(0, max - 3) + "…";
     return `${key}: ${display}`;
   });
   return `{ ${parts.join(", ")} }`;

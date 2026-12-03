@@ -164,7 +164,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
           </summary>
           <div className="mt-2 flex flex-col gap-1.5">
             {message.toolCalls.map((action, i) => (
-              <div key={i} className="font-mono text-[10px] leading-relaxed">
+              <div key={i} className="font-mono text-[10px] leading-relaxed [overflow-wrap:anywhere]">
                 <span className="text-emerald-400">» </span>
                 <span className="font-bold text-foreground/90">{action.type}</span>
                 {action.type === "generateGraphic" && (
