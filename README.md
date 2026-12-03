@@ -4,7 +4,7 @@
 
 ![Demo: generate art for the back, add varsity text under it, then ask for three colorways and click through them](docs/demo.gif)
 
-<p align="center"><sub>One live session: generate back art → add text under it "in a varsity font" → "give me 3 colorways" → click through them.<br>Claude Haiku 5.5 drives the tool calls and Gemini 3.1 Flash Image draws the art, both via OpenRouter.</sub></p>
+<p align="center"><sub>One live session: generate back art → add text under it "in a varsity font" → "give me 3 colorways" → click through them, with the self-check reviewing each step.<br>Claude Haiku 5.5 drives the tool calls and Gemini 3.1 Flash Image draws the art, both via OpenRouter.</sub></p>
 
 ## Quickstart
 
@@ -17,7 +17,7 @@ Open http://localhost:3000. It runs offline with a built-in mock AI by default; 
 
 ## What it does
 
-![Hoodie back with generated artwork, a colorway applied, and the chat panel](docs/hero.png)
+![Hoodie back with cut-out artwork, varsity text, a colorway applied, and a self-check message in chat](docs/hero.png)
 
 <table>
   <tr>

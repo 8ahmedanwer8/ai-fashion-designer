@@ -38,13 +38,16 @@ export function PrintAreaOverlay({ garment, view }: PrintAreaOverlayProps) {
             strokeDasharray="6 5"
             rx={2}
           />
+          {/* Label inside the box's bottom-right corner, so overlapping
+              areas (left-chest sits inside front-center) never collide. */}
           <text
-            x={area.rect.x + 4}
-            y={area.rect.y - 5}
+            x={area.rect.x + area.rect.width - 4}
+            y={area.rect.y + area.rect.height - 5}
+            textAnchor="end"
             fill="rgba(251, 191, 36, 0.8)"
-            fontSize={9}
+            fontSize={8}
             fontFamily="ui-monospace, monospace"
-            letterSpacing={1.5}
+            letterSpacing={1}
           >
             {area.id.toUpperCase()}
           </text>
