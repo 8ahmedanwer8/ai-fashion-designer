@@ -2,9 +2,9 @@
 
 **Design garments by chatting.** An AI design studio where the assistant edits a live canvas through validated tool calls, so everything it makes stays a real, editable design element instead of a flat AI image.
 
-![Demo: generate art for the back, add text under it, then ask for three colorways and click through them](docs/demo.gif)
+![Demo: generate art for the back, add varsity text under it, then ask for three colorways and click through them](docs/demo.gif)
 
-<p align="center"><sub>One live session: generate back art → add text under it → "give me 3 colorways" → click through them.<br>Claude Haiku 5.5 drives the tool calls and Gemini 3.1 Flash Image draws the art, both via OpenRouter.</sub></p>
+<p align="center"><sub>One live session: generate back art → add text under it "in a varsity font" → "give me 3 colorways" → click through them.<br>Claude Haiku 5.5 drives the tool calls and Gemini 3.1 Flash Image draws the art, both via OpenRouter.</sub></p>
 
 ## Quickstart
 
@@ -28,7 +28,7 @@ Open http://localhost:3000. It runs offline with a built-in mock AI by default; 
   <tr>
     <td><b>Transparent agent</b><br>Every reply shows the exact tool calls the model emitted, and what was applied.</td>
     <td><b>Named print areas</b><br>The AI places things by <code>left-chest</code> or <code>back-center</code>, not by guessing pixels.</td>
-    <td><b>Real exports</b><br>PNG, SVG, a printable design sheet, and lossless JSON round-trip.</td>
+    <td><b>Real exports</b><br>PNG, a printable design sheet listing panels, colorways and fonts, and lossless JSON round-trip.</td>
   </tr>
 </table>
 
