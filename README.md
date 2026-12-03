@@ -2,9 +2,9 @@
 
 **Design garments by chatting.** An AI design studio where the assistant edits a live canvas through validated tool calls, so everything it makes stays a real, editable design element instead of a flat AI image.
 
-![Demo: chatting a hoodie design into existence](docs/demo.gif)
+![Demo: generate art for the back, add text under it, then ask for three colorways and click through them](docs/demo.gif)
 
-<p align="center"><sub>Recorded live: Claude Haiku 5.5 drives the tool calls, Gemini 3.1 Flash Image draws the art, both via OpenRouter.</sub></p>
+<p align="center"><sub>One live session: generate back art → add text under it → "give me 3 colorways" → click through them.<br>Claude Haiku 5.5 drives the tool calls and Gemini 3.1 Flash Image draws the art, both via OpenRouter.</sub></p>
 
 ## Quickstart
 
@@ -13,11 +13,11 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. It runs offline with a built-in mock AI by default; add an [OpenRouter](https://openrouter.ai) key to go live (see below). Try: *"make this a black hoodie with a small left chest logo"*, *"generate a chrome cyberpunk logo for the back"*, *"add bold text on the back that says CYBER XI"*.
+Open http://localhost:3000. It runs offline with a built-in mock AI by default; add an [OpenRouter](https://openrouter.ai) key to go live (see below). Try: *"make this a black hoodie with a small left chest logo"*, *"generate a chrome cyberpunk logo for the back"*, *"add bold text on the back that says CYBER XI"*, *"give me 3 colorways for this hoodie"*.
 
 ## What it does
 
-![Hoodie back with generated artwork and the chat panel](docs/hero.png)
+![Hoodie back with generated artwork, a colorway applied, and the chat panel](docs/hero.png)
 
 <table>
   <tr>
@@ -34,7 +34,7 @@ Open http://localhost:3000. It runs offline with a built-in mock AI by default; 
 
 - **Chat or click:** drag, resize, recolor, layer and delete by hand, or just ask. Both go through the same code path.
 - **Undo/redo** across manual and AI edits.
-- **T-shirt and hoodie mockups**, front and back, in any color.
+- **T-shirt and hoodie mockups**, front and back, with every panel separately colorable.
 - **One key to go live:** an OpenRouter key powers both chat and image generation, or plug in any OpenAI-compatible API. Without a key it runs on a built-in mock.
 
 ## Panels & colorways
