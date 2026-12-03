@@ -32,7 +32,7 @@ Open http://localhost:3000. It runs offline with a built-in mock AI by default; 
   </tr>
 </table>
 
-- **Chat or click:** drag, resize, recolor, layer and delete by hand, or just ask. Both go through the same code path.
+- **Chat or click:** drag, resize, restyle, recolor, layer and delete by hand, or just ask. Both go through the same code path.
 - **Undo/redo** across manual and AI edits.
 - **T-shirt and hoodie mockups**, front and back, with every panel separately colorable.
 - **One key to go live:** an OpenRouter key powers both chat and image generation, or plug in any OpenAI-compatible API. Without a key it runs on a built-in mock.
@@ -46,6 +46,16 @@ The garment isn't one flat shape: it's a set of named panels (body, sleeves, cuf
 ![Three AI-made colorways of the same hoodie](docs/colorways.png)
 
 <p align="center"><sub><i>"Give me 3 colorways for this hoodie"</i>: one <code>createColorway</code> tool call each, with panel accents chosen so the white print stays readable.</sub></p>
+
+## Fonts
+
+Ten apparel fonts, from varsity block letters to blackletter. Describe a mood and the AI picks the font ("make it look varsity" → Graduate, "hand-drawn" → Permanent Marker), re-fitting the text to the new font's real width. Or pick one yourself from the text panel, which previews every font in its own face.
+
+![Asking for varsity, hand-drawn, luxury and gothic looks, then picking fonts by hand](docs/fonts.gif)
+
+![The same text in all ten fonts](docs/fonts.png)
+
+<p align="center"><sub>Exports embed the exact font files, so the PNG and the printable design sheet match the canvas.</sub></p>
 
 ## How it works
 
@@ -75,7 +85,7 @@ Next.js 14 (App Router) · React 18 · TypeScript · Zustand (+ zundo for undo/r
 
 ### Agent design
 
-- **15 tools** the model can call: `addText`, `moveElement`, `resizeElement`, `recolorElement`, `deleteElement`, `setGarmentType`, `setGarmentColor`, `setPanelColor`, `createColorway`, `saveColorway`, `applyColorway`, `switchView`, `applyLayout`, `addPlaceholderGraphic`, `generateGraphic`.
+- **16 tools** the model can call: `addText`, `setFont`, `moveElement`, `resizeElement`, `recolorElement`, `deleteElement`, `setGarmentType`, `setGarmentColor`, `setPanelColor`, `createColorway`, `saveColorway`, `applyColorway`, `switchView`, `applyLayout`, `addPlaceholderGraphic`, `generateGraphic`.
 - **Structured garment:** the model sees the garment's panels, their colors, the print-area rectangles and every element's box, so it edits the garment as data instead of guessing.
 - **Semantic selectors:** the model can target `"logo"`, `"lastText"` or `"selected"` instead of internal ids.
 - **Validation gate:** invalid actions are dropped and surfaced in chat before anything changes.
@@ -117,6 +127,7 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 | `src/lib/agent/actions.ts` | The tool-call contract (what the LLM may emit) |
 | `src/lib/agent/printAreas.ts` | Named print areas: where artwork can go |
 | `src/lib/agent/panels.ts` | Garment panels: what the garment is made of, each separately colorable |
+| `src/lib/fonts/` | Font library (registry the AI picks from), next/font loading, real-font text fitting, export embedding |
 | `src/lib/export/garmentSvg.ts` | Panel geometry + the one garment renderer shared by canvas and exports |
 | `src/lib/agent/prompt.ts` | System prompt describing tools + canvas to the model |
 | `src/lib/agent/validateActions.ts` | Validation gate before any mutation |
@@ -148,7 +159,7 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 - [x] Undo/redo across manual + AI edits
 - [x] Demo GIF
 - [x] Garment panels + colorways
-- [ ] Font library the AI can choose from
+- [x] Font library the AI can choose from
 - [ ] Art that blends into the fabric (background removal, garment-aware prompts, rotation)
 - [ ] Design brief + visual self-check loop
 - [ ] Side-by-side design variations
