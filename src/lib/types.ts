@@ -52,10 +52,38 @@ export interface ImageElement extends BaseElement {
 
 export type DesignElement = TextElement | ImageElement;
 
+/**
+ * Named, separately colorable parts of a garment. Which ones exist depends on
+ * the garment type (see lib/agent/panels.ts). "body" is the base color.
+ */
+export type PanelId =
+  | "body"
+  | "sleeves"
+  | "cuffs"
+  | "hood"
+  | "waistband"
+  | "pocket"
+  | "drawstrings"
+  | "collar";
+
+/** Per-panel color overrides; a missing panel follows the body color. */
+export type PanelColors = Partial<Record<PanelId, string>>;
+
+/** A saved, named set of garment colors that can be re-applied. */
+export interface Colorway {
+  id: string;
+  name: string;
+  garmentColor: string;
+  panelColors: PanelColors;
+}
+
 /** The full design document. This is the JSON that gets saved/exported. */
 export interface DesignState {
   garment: GarmentType;
   view: GarmentView;
+  /** Body color, and the default for every panel without an override. */
   garmentColor: string;
+  panelColors: PanelColors;
+  colorways: Colorway[];
   elements: DesignElement[];
 }

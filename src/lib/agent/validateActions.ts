@@ -7,6 +7,7 @@ import type {
   LayoutPreset,
 } from "./actions";
 import { PRINT_AREA_IDS, type PrintAreaId } from "./printAreas";
+import { normalizePanel } from "./panels";
 
 /**
  * Validates raw, untrusted action data (e.g. parsed from an LLM response)
@@ -86,6 +87,36 @@ function validateOne(item: unknown, index: number): OneResult {
       if (!isColor(a.color))
         return fail(index, "setGarmentColor needs a valid color string.");
       return ok({ type, color: a.color as string });
+
+    case "setPanelColor": {
+      const panel = normalizePanel(a.panel);
+      if (!panel)
+        return fail(index, `setPanelColor: unknown panel ${JSON.stringify(a.panel)}.`);
+      if (!isColor(a.color))
+        return fail(index, "setPanelColor needs a valid color string.");
+      return ok({ type, panel, color: a.color as string });
+    }
+
+    case "createColorway": {
+      if (typeof a.name !== "string" || a.name.trim() === "")
+        return fail(index, "createColorway needs a name.");
+      if (!isColor(a.body))
+        return fail(index, "createColorway needs a body color.");
+      const panels: Record<string, string> = {};
+      if (a.panels && typeof a.panels === "object") {
+        for (const [key, color] of Object.entries(a.panels as Record<string, unknown>)) {
+          const panel = normalizePanel(key);
+          if (panel && panel !== "body" && isColor(color)) panels[panel] = color as string;
+        }
+      }
+      return ok({ type, name: a.name.trim().slice(0, 40), body: a.body as string, panels });
+    }
+
+    case "saveColorway":
+    case "applyColorway":
+      if (typeof a.name !== "string" || a.name.trim() === "")
+        return fail(index, `${type} needs a name.`);
+      return ok({ type, name: a.name.trim().slice(0, 40) });
 
     case "switchView":
       if (!isView(a.view))

@@ -1,6 +1,7 @@
-import type { DesignState } from "@/lib/types";
+import type { DesignState, PanelId } from "@/lib/types";
 import type { AgentProvider, ChatTurn } from "./types";
 import type { AgentResponse, DesignAction, ElementSelector } from "../actions";
+import { hasPanel } from "../panels";
 import {
   detectGenerationView,
   isGenerationRequest,
@@ -57,6 +58,16 @@ export class MockProvider implements AgentProvider {
     } else if (/\b(t-?shirt|tee)\b/.test(msg) && design.garment !== "tshirt") {
       actions.push({ type: "setGarmentType", garment: "tshirt" });
     }
+
+    // --- Colorways: "give me 3 colorways", "save this as Midnight" ---
+    const colorwayActions = detectColorways(msg, userMessage, design);
+    if (colorwayActions) {
+      return { reply: colorwayActions.reply, actions: colorwayActions.actions };
+    }
+
+    // --- Panel colors ("red cuffs", "make the hood cream") ---
+    const panelActions = detectPanelColors(msg);
+    actions.push(...panelActions);
 
     // --- Garment color ("make it black", "change hoodie to cream") ---
     const garmentColor = detectGarmentColor(msg);
@@ -186,8 +197,8 @@ const COLOR_WORDS = [
 function detectGarmentColor(msg: string): string | null {
   for (const c of COLOR_WORDS) {
     if (!new RegExp(`\\b${c}\\b`).test(msg)) continue;
-    // Skip if this color clearly refers to text, not the garment.
-    if (textContext(msg, c)) continue;
+    // Skip if this color clearly refers to text or a panel, not the garment.
+    if (textContext(msg, c) || panelContext(msg, c)) continue;
 
     // Match when the color sits near a garment word or a change/make phrase.
     const patterns = [
@@ -221,6 +232,107 @@ function textContext(msg: string, color: string): boolean {
     `\\btext\\b(?:\\s+\\w+){0,2}\\s+\\b${color}\\b|\\b${color}\\b(?:\\s+\\w+){0,2}\\s+\\btext\\b`,
   );
   return re.test(msg);
+}
+
+const PANEL_WORDS: Record<string, PanelId> = {
+  sleeves: "sleeves",
+  sleeve: "sleeves",
+  cuffs: "cuffs",
+  cuff: "cuffs",
+  hood: "hood",
+  waistband: "waistband",
+  hem: "waistband",
+  pocket: "pocket",
+  drawstrings: "drawstrings",
+  strings: "drawstrings",
+  collar: "collar",
+  neckline: "collar",
+};
+const PANEL_RE = Object.keys(PANEL_WORDS).join("|");
+
+/** "<color> cuffs", "cuffs (to|in) <color>", "make the hood <color>". */
+function detectPanelColors(msg: string): DesignAction[] {
+  const out: DesignAction[] = [];
+  const seen = new Set<PanelId>();
+  for (const c of COLOR_WORDS) {
+    const re = new RegExp(
+      `\\b${c}\\s+(${PANEL_RE})\\b|\\b(${PANEL_RE})\\b(?:\\s+\\w+){0,2}\\s+${c}\\b`,
+      "g",
+    );
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(msg)) !== null) {
+      const panel = PANEL_WORDS[m[1] ?? m[2]];
+      if (!seen.has(panel)) {
+        seen.add(panel);
+        out.push({ type: "setPanelColor", panel, color: c });
+      }
+    }
+  }
+  return out;
+}
+
+/** True if the color mention belongs to a panel phrase, not the garment. */
+function panelContext(msg: string, color: string): boolean {
+  return new RegExp(
+    `\\b${color}\\s+(${PANEL_RE})\\b|\\b(${PANEL_RE})\\b(?:\\s+\\w+){0,2}\\s+${color}\\b`,
+  ).test(msg);
+}
+
+/** Preset palettes the mock uses for "give me N colorways". */
+const PRESET_COLORWAYS: { name: string; body: string; panels: Partial<Record<PanelId, string>> }[] = [
+  { name: "Midnight", body: "black", panels: { cuffs: "charcoal", waistband: "charcoal", drawstrings: "white" } },
+  { name: "Sandstorm", body: "sand", panels: { hood: "cream", cuffs: "brown", waistband: "brown" } },
+  { name: "Varsity", body: "navy", panels: { sleeves: "cream", cuffs: "red", waistband: "red", collar: "red" } },
+  { name: "Forest", body: "forest", panels: { hood: "olive", pocket: "olive", drawstrings: "cream" } },
+];
+
+function detectColorways(
+  msg: string,
+  original: string,
+  design: DesignState,
+): { reply: string; actions: DesignAction[] } | null {
+  // "save this (as|colorway) <name>"
+  const save = original.match(/\bsave\b.*?\b(?:as|called|named)\s+["']?([\w\s-]{1,40}?)["']?\s*$/i);
+  if (save && /\b(save)\b/.test(msg)) {
+    const name = save[1].replace(/\bcolorway\b/i, "").trim() || "Saved";
+    return {
+      reply: `Saved the current colors as "${name}".`,
+      actions: [{ type: "saveColorway", name }],
+    };
+  }
+  // "apply/switch to/use <name>"
+  for (const cw of design.colorways) {
+    if (new RegExp(`\\b(apply|use|switch to|go back to|show)\\b.*\\b${escapeRe(cw.name.toLowerCase())}\\b`).test(msg)) {
+      return {
+        reply: `Switched to the "${cw.name}" colorway.`,
+        actions: [{ type: "applyColorway", name: cw.name }],
+      };
+    }
+  }
+  // "give me 3 colorways"
+  const many = msg.match(/\b(\d|two|three|four|a few|some)\b[\w\s]*\bcolou?rways?\b/);
+  if (many) {
+    const words: Record<string, number> = { two: 2, three: 3, four: 4, "a few": 3, some: 3 };
+    const n = Math.min(4, Math.max(1, Number(many[1]) || words[many[1]] || 3));
+    const actions: DesignAction[] = [];
+    for (const preset of PRESET_COLORWAYS.slice(0, n)) {
+      // Only panels this garment has (a hoodie has no collar, a tee no hood).
+      const panels = Object.fromEntries(
+        Object.entries(preset.panels).filter(([id]) => hasPanel(design.garment, id as PanelId)),
+      );
+      actions.push({ type: "createColorway", name: preset.name, body: preset.body, panels });
+    }
+    const names = PRESET_COLORWAYS.slice(0, n).map((p) => p.name);
+    return {
+      reply: `Made ${n} colorways: ${joinHuman(names)}. ${names[names.length - 1]} is applied; switch between them in the Colorways list.`,
+      actions,
+    };
+  }
+  return null;
+}
+
+function escapeRe(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function detectAddText(msg: string, original: string): DesignAction | null {
@@ -289,6 +401,16 @@ function describeAction(a: DesignAction): string {
       return `switched to a ${a.garment}`;
     case "setGarmentColor":
       return `recolored the garment ${a.color}`;
+    case "setPanelColor":
+      return a.color === "body"
+        ? `reset the ${a.panel} to the body color`
+        : `made the ${a.panel} ${a.color}`;
+    case "createColorway":
+      return `created the "${a.name}" colorway`;
+    case "saveColorway":
+      return `saved the "${a.name}" colorway`;
+    case "applyColorway":
+      return `applied the "${a.name}" colorway`;
     case "switchView":
       return `showing the ${a.view}`;
     case "addText":

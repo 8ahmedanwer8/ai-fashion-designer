@@ -1,6 +1,7 @@
 import type { DesignElement, DesignState, GarmentView } from "@/lib/types";
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "@/lib/store/designStore";
-import { getGarmentGeometry, isDarkColor, seamColor } from "./garmentSvg";
+import { colorsOf } from "@/lib/agent/panels";
+import { garmentMarkup } from "./garmentSvg";
 
 /** XML-escape text content for safe SVG embedding. */
 function escapeXml(str: string): string {
@@ -58,35 +59,10 @@ export function designToSvg(
 ): string {
   const view = options.view ?? design.view;
   const { background = null } = options;
-  const geo = getGarmentGeometry(design.garment, view);
-  const seam = seamColor(design.garmentColor);
-  const shadowColor = isDarkColor(design.garmentColor)
-    ? "rgba(0,0,0,0.45)"
-    : "rgba(0,0,0,0.12)";
-
   const elements = design.elements
     .filter((el) => el.view === view)
     .sort((a, b) => a.zIndex - b.zIndex)
     .map(renderElement)
-    .join("\n    ");
-
-  const fills = (geo.fills ?? [])
-    .map(
-      (d) =>
-        `<path d="${d}" fill="${design.garmentColor}" stroke="${seam}" stroke-width="2" />`,
-    )
-    .join("\n    ");
-
-  const waistband =
-    design.garment === "hoodie"
-      ? `<rect x="165" y="586" width="270" height="26" rx="6" fill="${design.garmentColor}" stroke="${seam}" stroke-width="2" />`
-      : "";
-
-  const details = geo.details
-    .map(
-      (det) =>
-        `<path d="${det.d}" fill="none" stroke="${seam}" stroke-width="${det.closed ? 2 : 3}" />`,
-    )
     .join("\n    ");
 
   const bg = background
@@ -94,24 +70,8 @@ export function designToSvg(
     : "";
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS_WIDTH}" height="${CANVAS_HEIGHT}" viewBox="0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}">
-  <defs>
-    <filter id="gs" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="24" stdDeviation="40" flood-color="${shadowColor}" flood-opacity="0.9" />
-    </filter>
-    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.07" />
-      <stop offset="55%" stop-color="#ffffff" stop-opacity="0" />
-      <stop offset="100%" stop-color="#000000" stop-opacity="0.08" />
-    </linearGradient>
-  </defs>
   ${bg}
-  <g filter="url(#gs)">
-    ${fills}
-    <path d="${geo.body}" fill="${design.garmentColor}" stroke="${seam}" stroke-width="2" />
-    <path d="${geo.body}" fill="url(#sheen)" />
-    ${waistband}
-    ${details}
-  </g>
+  ${garmentMarkup(design.garment, view, colorsOf(design), "export-garment")}
   <g>
     ${elements}
   </g>

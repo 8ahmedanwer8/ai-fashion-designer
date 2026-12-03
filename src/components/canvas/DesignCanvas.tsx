@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   CANVAS_HEIGHT,
@@ -22,6 +22,11 @@ import { cn, isTypingTarget } from "@/lib/utils";
  */
 export function DesignCanvas() {
   const design = useDesignStore((s) => s.design);
+  // Stable object so the garment SVG only re-renders when colors change.
+  const garmentColors = useMemo(
+    () => ({ garmentColor: design.garmentColor, panelColors: design.panelColors }),
+    [design.garmentColor, design.panelColors],
+  );
   const selectedElementId = useDesignStore((s) => s.selectedElementId);
   const selectElement = useDesignStore((s) => s.selectElement);
   const deleteElement = useDesignStore((s) => s.deleteElement);
@@ -129,7 +134,7 @@ export function DesignCanvas() {
         <GarmentMockup
           garment={design.garment}
           view={design.view}
-          color={design.garmentColor}
+          colors={garmentColors}
         />
 
         {showPrintAreas && (

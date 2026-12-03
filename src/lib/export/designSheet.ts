@@ -1,5 +1,7 @@
 import type { DesignElement, DesignState } from "@/lib/types";
 import { designToSvg } from "./designToSvg";
+import { getPanels, panelColor } from "@/lib/agent/panels";
+import { safeColor } from "./garmentSvg";
 
 function elementRow(el: DesignElement): string {
   const common = `${el.view} · x:${Math.round(el.x)} y:${Math.round(el.y)} · ${Math.round(
@@ -100,6 +102,14 @@ export function buildDesignSheetHtml(design: DesignState): string {
       <span class="value"><span class="swatch" style="background:${design.garmentColor}"></span>${design.garmentColor}</span>
     </div>
     <div>
+      <span class="label">Panels</span>
+      <span class="value">${panelSummary(design)}</span>
+    </div>
+    <div>
+      <span class="label">Colorways</span>
+      <span class="value">${design.colorways.map((c) => escapeHtml(c.name)).join(", ") || "—"}</span>
+    </div>
+    <div>
       <span class="label">Elements</span>
       <span class="value">${design.elements.length}</span>
     </div>
@@ -124,6 +134,20 @@ export function buildDesignSheetHtml(design: DesignState): string {
   </table>
 </body>
 </html>`;
+}
+
+/** Panels that differ from the body color, as swatch + name. */
+function panelSummary(design: DesignState): string {
+  const accents = getPanels(design.garment).filter(
+    (p) => p.id !== "body" && design.panelColors[p.id],
+  );
+  if (accents.length === 0) return "Body color throughout";
+  return accents
+    .map((p) => {
+      const c = safeColor(panelColor(design, p.id) ?? design.garmentColor);
+      return `<span class="swatch" style="background:${c}"></span>${p.label} ${c}`;
+    })
+    .join("&nbsp;&nbsp; ");
 }
 
 /** Open the design sheet in a new tab so the user can view / print / save it. */

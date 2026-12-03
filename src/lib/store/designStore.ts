@@ -7,6 +7,8 @@ import type {
   GarmentType,
   GarmentView,
   ImageElement,
+  PanelColors,
+  PanelId,
   TextElement,
 } from "@/lib/types";
 
@@ -32,6 +34,19 @@ interface DesignStore {
   setGarment: (garment: GarmentType) => void;
   setView: (view: GarmentView) => void;
   setGarmentColor: (color: string) => void;
+  /** Color one panel; `null` (or setting "body") clears it back to the body color. */
+  setPanelColor: (panel: PanelId, color: string | null) => void;
+
+  // --- Colorways (saved, named sets of garment colors) ---
+  /** Save the current colors under a name (replaces a same-named one). */
+  saveColorway: (name: string) => string;
+  applyColorway: (id: string) => void;
+  /**
+   * Define a complete colorway (body + panel overrides; unlisted panels follow
+   * the body), save it under `name` and apply it, in ONE history step.
+   */
+  createColorway: (name: string, garmentColor: string, panelColors: PanelColors) => string;
+  deleteColorway: (id: string) => void;
 
   // --- Selection ---
   selectElement: (id: string | null) => void;
@@ -54,6 +69,8 @@ const initialDesign: DesignState = {
   garment: "hoodie",
   view: "front",
   garmentColor: "#111111",
+  panelColors: {},
+  colorways: [],
   elements: [
     {
       id: "element_seed_1",
@@ -103,6 +120,83 @@ export const useDesignStore = create<DesignStore>()(
 
       setGarmentColor: (garmentColor) =>
         set((s) => ({ design: { ...s.design, garmentColor } })),
+
+      setPanelColor: (panel, color) =>
+        set((s) => {
+          if (panel === "body") {
+            return color ? { design: { ...s.design, garmentColor: color } } : s;
+          }
+          const panelColors = { ...s.design.panelColors };
+          if (color) panelColors[panel] = color;
+          else delete panelColors[panel];
+          return { design: { ...s.design, panelColors } };
+        }),
+
+      saveColorway: (name) => {
+        const { design } = get();
+        const clean = name.trim().slice(0, 40) || `Colorway ${design.colorways.length + 1}`;
+        const existing = design.colorways.find(
+          (c) => c.name.toLowerCase() === clean.toLowerCase(),
+        );
+        const id = existing?.id ?? `${nextId("colorway")}_${Date.now().toString(36)}`;
+        const colorway = {
+          id,
+          name: clean,
+          garmentColor: design.garmentColor,
+          panelColors: { ...design.panelColors },
+        };
+        set((s) => ({
+          design: {
+            ...s.design,
+            colorways: existing
+              ? s.design.colorways.map((c) => (c.id === id ? colorway : c))
+              : [...s.design.colorways, colorway],
+          },
+        }));
+        return id;
+      },
+
+      createColorway: (name, garmentColor, panelColors) => {
+        const { design } = get();
+        const clean = name.trim().slice(0, 40) || `Colorway ${design.colorways.length + 1}`;
+        const existing = design.colorways.find(
+          (c) => c.name.toLowerCase() === clean.toLowerCase(),
+        );
+        const id = existing?.id ?? `${nextId("colorway")}_${Date.now().toString(36)}`;
+        const colorway = { id, name: clean, garmentColor, panelColors: { ...panelColors } };
+        set((s) => ({
+          design: {
+            ...s.design,
+            garmentColor,
+            panelColors: { ...panelColors },
+            colorways: existing
+              ? s.design.colorways.map((c) => (c.id === id ? colorway : c))
+              : [...s.design.colorways, colorway],
+          },
+        }));
+        return id;
+      },
+
+      applyColorway: (id) =>
+        set((s) => {
+          const cw = s.design.colorways.find((c) => c.id === id);
+          if (!cw) return s;
+          return {
+            design: {
+              ...s.design,
+              garmentColor: cw.garmentColor,
+              panelColors: { ...cw.panelColors },
+            },
+          };
+        }),
+
+      deleteColorway: (id) =>
+        set((s) => ({
+          design: {
+            ...s.design,
+            colorways: s.design.colorways.filter((c) => c.id !== id),
+          },
+        })),
 
       selectElement: (id) => set({ selectedElementId: id }),
 

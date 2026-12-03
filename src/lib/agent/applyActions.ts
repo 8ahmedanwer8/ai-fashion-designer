@@ -1,6 +1,7 @@
 import type {
   DesignElement,
   DesignState,
+  PanelId,
 } from "@/lib/types";
 import {
   CANVAS_HEIGHT,
@@ -13,6 +14,7 @@ import type {
   LayoutPreset,
 } from "./actions";
 import { resolveColor } from "./colors";
+import { getPanels, hasPanel } from "./panels";
 import { makePlaceholderGraphic } from "./placeholderGraphic";
 import {
   estimateTextHeight,
@@ -57,6 +59,50 @@ function applyOne(action: DesignAction): string | null {
       const color = resolveColor(action.color);
       store.setGarmentColor(color);
       return `Set garment color to ${color}`;
+    }
+
+    case "setPanelColor": {
+      if (!hasPanel(design.garment, action.panel)) {
+        const has = getPanels(design.garment).map((p) => p.id).join(", ");
+        return `A ${design.garment} has no ${action.panel} (panels: ${has})`;
+      }
+      if (/^(body|default|reset|none|same)$/i.test(action.color)) {
+        store.setPanelColor(action.panel, null);
+        return `Reset ${action.panel} to the body color`;
+      }
+      const color = resolveColor(action.color);
+      store.setPanelColor(action.panel, color);
+      return `Set ${action.panel} to ${color}`;
+    }
+
+    case "createColorway": {
+      const panelColors: Record<string, string> = {};
+      const skipped: string[] = [];
+      for (const [panel, color] of Object.entries(action.panels ?? {})) {
+        if (!color || /^(body|default|reset|none|same)$/i.test(color)) continue;
+        if (hasPanel(design.garment, panel as PanelId)) panelColors[panel] = resolveColor(color);
+        else skipped.push(panel);
+      }
+      store.createColorway(action.name, resolveColor(action.body), panelColors);
+      const accents = Object.keys(panelColors);
+      return (
+        `Created colorway "${action.name}"` +
+        (accents.length ? ` (${accents.join(", ")} accents)` : "") +
+        (skipped.length ? `; no ${skipped.join("/")} on a ${design.garment}` : "")
+      );
+    }
+
+    case "saveColorway":
+      store.saveColorway(action.name);
+      return `Saved colorway "${action.name}"`;
+
+    case "applyColorway": {
+      const cw = design.colorways.find(
+        (c) => c.name.toLowerCase() === action.name.toLowerCase(),
+      );
+      if (!cw) return `No saved colorway named "${action.name}"`;
+      store.applyColorway(cw.id);
+      return `Applied colorway "${cw.name}"`;
     }
 
     case "switchView":

@@ -1,4 +1,4 @@
-import type { GarmentType, GarmentView } from "@/lib/types";
+import type { GarmentType, GarmentView, PanelColors, PanelId } from "@/lib/types";
 import type { PrintAreaId } from "./printAreas";
 
 /**
@@ -11,6 +11,10 @@ import type { PrintAreaId } from "./printAreas";
 export type DesignActionType =
   | "setGarmentType"
   | "setGarmentColor"
+  | "setPanelColor"
+  | "createColorway"
+  | "saveColorway"
+  | "applyColorway"
   | "switchView"
   | "addText"
   | "recolorElement"
@@ -48,6 +52,37 @@ export interface SetGarmentTypeAction {
 export interface SetGarmentColorAction {
   type: "setGarmentColor";
   color: string;
+}
+
+/** Color one garment panel. color "body" resets it to follow the body color. */
+export interface SetPanelColorAction {
+  type: "setPanelColor";
+  panel: PanelId;
+  color: string;
+}
+
+/**
+ * Define a COMPLETE colorway in one step: body color plus panel overrides.
+ * Panels not listed follow the body, so nothing leaks between colorways.
+ * It is saved under `name` and applied.
+ */
+export interface CreateColorwayAction {
+  type: "createColorway";
+  name: string;
+  body: string;
+  panels?: PanelColors;
+}
+
+/** Save the current garment colors as a named colorway. */
+export interface SaveColorwayAction {
+  type: "saveColorway";
+  name: string;
+}
+
+/** Re-apply a saved colorway by name. */
+export interface ApplyColorwayAction {
+  type: "applyColorway";
+  name: string;
 }
 
 export interface SwitchViewAction {
@@ -142,6 +177,10 @@ export interface GenerateGraphicAction {
 export type DesignAction =
   | SetGarmentTypeAction
   | SetGarmentColorAction
+  | SetPanelColorAction
+  | CreateColorwayAction
+  | SaveColorwayAction
+  | ApplyColorwayAction
   | SwitchViewAction
   | AddTextAction
   | RecolorElementAction
@@ -164,6 +203,10 @@ export interface AgentResponse {
 export const ACTION_TYPES: DesignActionType[] = [
   "setGarmentType",
   "setGarmentColor",
+  "setPanelColor",
+  "createColorway",
+  "saveColorway",
+  "applyColorway",
   "switchView",
   "addText",
   "recolorElement",

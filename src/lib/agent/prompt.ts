@@ -1,5 +1,6 @@
 import type { DesignState } from "@/lib/types";
 import { findContainingPrintArea, getPrintAreas } from "./printAreas";
+import { getPanels, panelColor } from "./panels";
 
 /**
  * Builds the system prompt that instructs a real LLM to respond ONLY with
@@ -20,6 +21,10 @@ Respond with STRICT JSON only, shaped exactly:
 Supported actions (use only these):
 - { "type": "setGarmentType", "garment": "tshirt" | "hoodie" }
 - { "type": "setGarmentColor", "color": "<hex like #111111 or a color name like cream>" }
+- { "type": "setPanelColor", "panel": <panel>, "color": "<color, or \"body\" to reset it to the body color>" }
+- { "type": "createColorway", "name": "<short name>", "body": "<color>", "panels"?: { "<panel>": "<color>", ... } }
+- { "type": "saveColorway", "name": "<short colorway name>" }
+- { "type": "applyColorway", "name": "<name of a saved colorway>" }
 - { "type": "switchView", "view": "front" | "back" }
 - { "type": "addText", "text": "<string>", "area"?: <print area>, "view"?: "front"|"back", "x"?, "y"?, "fontSize"?: <px>, "color"?, "fontWeight"?: 100-900, "letterSpacing"?: <em, e.g. 0.05>, "textAlign"?: "left"|"center"|"right" }
 - { "type": "recolorElement", "target": <selector>, "color": "<color>" }
@@ -48,6 +53,18 @@ everything inside the garment.
 Use "generateGraphic" ONLY when the user explicitly asks to generate/create new
 artwork, a logo, a graphic, or an illustration. For moving/resizing/recoloring
 existing elements use the cheap actions instead — never regenerate.
+
+Garment panels: the garment is built from separately colorable panels.
+setGarmentColor sets the body (and every panel that has no color of its own);
+setPanelColor colors one panel. Panels per garment:
+${panelList()}
+Use panel colors for color-blocking and accents ("red cuffs", "contrast hood").
+Colorways are saved, named sets of garment colors. To offer colorways, emit one
+createColorway per colorway: each is COMPLETE on its own (panels you don't list
+follow the body color), gets a short evocative name, and is applied; the last one
+stays applied and the user can switch between them. Use panel accents where they
+add interest, and keep the existing ink colors readable on every colorway.
+saveColorway only snapshots the current colors (e.g. "save this as Classic").
 
 <selector> is an element id, or one of: "selected", "last", "lastText", "lastImage", "logo".
 
@@ -78,7 +95,15 @@ export function describeDesign(design: DesignState): string {
     .flatMap((view) => getPrintAreas(design.garment, view))
     .map((a) => `${a.id}:${box(a.rect)}`)
     .join(", ");
+  const panels = getPanels(design.garment)
+    .map((p) => `${p.id}:${panelColor(design, p.id) ?? "seam"}${p.id !== "body" && !design.panelColors[p.id] ? "(follows body)" : ""}`)
+    .join(", ");
+  const colorways = design.colorways.length
+    ? design.colorways.map((c) => `"${c.name}"`).join(", ")
+    : "none";
   return `Current design: garment=${design.garment}, view=${design.view}, garmentColor=${design.garmentColor}, elements=[${els}]
+Panel colors: ${panels}
+Saved colorways: ${colorways}
 Print area rectangles for this ${design.garment}: ${areas}`;
 }
 
@@ -98,4 +123,16 @@ function containingPrintArea(
 
 function box(r: { x: number; y: number; width: number; height: number }): string {
   return `x:${Math.round(r.x)}, y:${Math.round(r.y)}, w:${Math.round(r.width)}, h:${Math.round(r.height)}`;
+}
+
+function panelList(): string {
+  return (["tshirt", "hoodie"] as const)
+    .map(
+      (g) =>
+        `- ${g}: ` +
+        getPanels(g)
+          .map((p) => `"${p.id}" (${p.description})`)
+          .join(", "),
+    )
+    .join("\n");
 }

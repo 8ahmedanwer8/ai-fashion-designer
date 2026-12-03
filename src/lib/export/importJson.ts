@@ -1,9 +1,12 @@
 import type {
+  Colorway,
   DesignElement,
   DesignState,
   GarmentType,
   GarmentView,
+  PanelColors,
 } from "@/lib/types";
+import { normalizePanel } from "@/lib/agent/panels";
 import type { DesignFile } from "./exportJson";
 
 /**
@@ -60,8 +63,37 @@ function validateDesign(value: unknown): DesignState {
     garment: garment as GarmentType,
     view: view as GarmentView,
     garmentColor: d.garmentColor,
+    // Older files predate panels/colorways: default to none.
+    panelColors: parsePanelColors(d.panelColors),
+    colorways: Array.isArray(d.colorways)
+      ? d.colorways.flatMap((c, i) => parseColorway(c, i))
+      : [],
     elements,
   };
+}
+
+function parsePanelColors(value: unknown): PanelColors {
+  const out: PanelColors = {};
+  if (!value || typeof value !== "object") return out;
+  for (const [key, color] of Object.entries(value as Record<string, unknown>)) {
+    const panel = normalizePanel(key);
+    if (panel && panel !== "body" && typeof color === "string") out[panel] = color;
+  }
+  return out;
+}
+
+function parseColorway(value: unknown, index: number): Colorway[] {
+  if (!value || typeof value !== "object") return [];
+  const c = value as Record<string, unknown>;
+  if (typeof c.garmentColor !== "string") return [];
+  return [
+    {
+      id: typeof c.id === "string" ? c.id : `colorway_imported_${index}`,
+      name: typeof c.name === "string" ? c.name : `Colorway ${index + 1}`,
+      garmentColor: c.garmentColor,
+      panelColors: parsePanelColors(c.panelColors),
+    },
+  ];
 }
 
 function validateElement(value: unknown, index: number): DesignElement {
