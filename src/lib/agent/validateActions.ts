@@ -5,9 +5,11 @@ import type {
   ElementSelector,
   GenerateGraphicAction,
   LayoutPreset,
+  SetFontAction,
 } from "./actions";
 import { PRINT_AREA_IDS, type PrintAreaId } from "./printAreas";
 import { normalizePanel } from "./panels";
+import { normalizeFont } from "@/lib/fonts/registry";
 
 /**
  * Validates raw, untrusted action data (e.g. parsed from an LLM response)
@@ -88,6 +90,18 @@ function validateOne(item: unknown, index: number): OneResult {
         return fail(index, "setGarmentColor needs a valid color string.");
       return ok({ type, color: a.color as string });
 
+    case "setFont": {
+      if (!isSelector(a.target))
+        return fail(index, "setFont needs a valid target.");
+      const font = normalizeFont(a.font ?? a.fontFamily);
+      if (!font)
+        return fail(index, `setFont: unknown font ${JSON.stringify(a.font ?? a.fontFamily)}.`);
+      const action: SetFontAction = { type, target: a.target as string, font };
+      if (isNum(a.fontWeight))
+        action.fontWeight = clamp(Math.round((a.fontWeight as number) / 100) * 100, 100, 900);
+      return ok(action);
+    }
+
     case "setPanelColor": {
       const panel = normalizePanel(a.panel);
       if (!panel)
@@ -132,6 +146,10 @@ function validateOne(item: unknown, index: number): OneResult {
       if (isNum(a.x)) action.x = a.x as number;
       if (isNum(a.y)) action.y = a.y as number;
       if (isNum(a.fontSize)) action.fontSize = clamp(a.fontSize as number, 6, 200);
+      {
+        const font = normalizeFont(a.font ?? a.fontFamily);
+        if (font) action.font = font;
+      }
       if (isColor(a.color)) action.color = a.color as string;
       if (isNum(a.fontWeight))
         action.fontWeight = clamp(Math.round((a.fontWeight as number) / 100) * 100, 100, 900);

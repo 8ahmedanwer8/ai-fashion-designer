@@ -1,6 +1,7 @@
 import type { DesignState } from "@/lib/types";
 import { findContainingPrintArea, getPrintAreas } from "./printAreas";
 import { getPanels, panelColor } from "./panels";
+import { FONTS, getFont } from "@/lib/fonts/registry";
 
 /**
  * Builds the system prompt that instructs a real LLM to respond ONLY with
@@ -26,7 +27,8 @@ Supported actions (use only these):
 - { "type": "saveColorway", "name": "<short colorway name>" }
 - { "type": "applyColorway", "name": "<name of a saved colorway>" }
 - { "type": "switchView", "view": "front" | "back" }
-- { "type": "addText", "text": "<string>", "area"?: <print area>, "view"?: "front"|"back", "x"?, "y"?, "fontSize"?: <px>, "color"?, "fontWeight"?: 100-900, "letterSpacing"?: <em, e.g. 0.05>, "textAlign"?: "left"|"center"|"right" }
+- { "type": "addText", "text": "<string>", "area"?: <print area>, "view"?: "front"|"back", "x"?, "y"?, "font"?: <font id>, "fontSize"?: <px>, "color"?, "fontWeight"?: 100-900, "letterSpacing"?: <em, e.g. 0.05>, "textAlign"?: "left"|"center"|"right" }
+- { "type": "setFont", "target": <selector>, "font": <font id>, "fontWeight"?: <100-900> }
 - { "type": "recolorElement", "target": <selector>, "color": "<color>" }
 - { "type": "moveElement", "target": <selector>, "x"?, "y"?, "dx"?, "dy"? }
 - { "type": "resizeElement", "target": <selector>, "width"?, "height"?, "scale"? }
@@ -66,6 +68,12 @@ stays applied and the user can switch between them. Use panel accents where they
 add interest, and keep the existing ink colors readable on every colorway.
 saveColorway only snapshots the current colors (e.g. "save this as Classic").
 
+Fonts: text uses one of these fonts (pick by id; weights outside a font's list are snapped):
+${fontList()}
+Choose the font that matches the mood the user describes ("varsity", "hand-drawn",
+"luxury", "techy") even when they don't name one, and say which font you chose.
+The app re-fits the text box to the new font automatically.
+
 <selector> is an element id, or one of: "selected", "last", "lastText", "lastImage", "logo".
 
 Canvas is 600 wide x 700 tall. (0,0) is top-left.
@@ -86,7 +94,7 @@ export function describeDesign(design: DesignState): string {
       const areaTag = area ? `, area:${area}` : "";
       const body =
         el.type === "text"
-          ? `{id:${el.id}, text:"${el.text}", view:${el.view}${areaTag}, ${box(el)}, color:${el.color}}`
+          ? `{id:${el.id}, text:"${el.text}", view:${el.view}${areaTag}, ${box(el)}, font:${getFont(el.font).id}, weight:${el.fontWeight}, size:${el.fontSize}, color:${el.color}}`
           : `{id:${el.id}, image:"${el.name}", view:${el.view}${areaTag}, ${box(el)}}`;
       return body;
     })
@@ -135,4 +143,10 @@ function panelList(): string {
           .join(", "),
     )
     .join("\n");
+}
+
+function fontList(): string {
+  return FONTS.map(
+    (f) => `- "${f.id}": ${f.description} (weights ${f.weights.join("/")})`,
+  ).join("\n");
 }

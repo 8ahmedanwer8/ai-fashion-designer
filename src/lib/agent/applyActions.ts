@@ -15,12 +15,11 @@ import type {
 } from "./actions";
 import { resolveColor } from "./colors";
 import { getPanels, hasPanel } from "./panels";
+import { fitTextBox } from "@/lib/fonts/metrics";
+import { DEFAULT_FONT, getFont, snapWeight } from "@/lib/fonts/registry";
 import { makePlaceholderGraphic } from "./placeholderGraphic";
 import {
-  estimateTextHeight,
   findArea,
-  fitFontSize,
-  measureTextWidth,
   graphicAreaPlacement,
   rectsIntersect,
   textAreaPlacement,
@@ -119,19 +118,15 @@ function applyOne(action: DesignAction): string | null {
       // If targeting a non-active view, switch so the user sees the result.
       if (view !== design.view) store.setView(view);
       const boxWidth = area ? area.rect.width : 180;
-      const fontSize = fitFontSize(
-        action.text,
-        action.fontSize ?? 32,
-        boxWidth,
-        action.fontWeight,
-        action.letterSpacing,
-      );
-      const oneLine =
-        measureTextWidth(action.text, fontSize, action.fontWeight, action.letterSpacing) <=
-        boxWidth;
-      const height = oneLine
-        ? Math.ceil(fontSize * 1.05 + 8)
-        : estimateTextHeight(action.text, fontSize, boxWidth, action.letterSpacing);
+      const font = action.font ?? DEFAULT_FONT;
+      const fontWeight = snapWeight(font, action.fontWeight ?? 700);
+      const { fontSize, height } = fitTextBox(action.text, {
+        fontSize: action.fontSize ?? 32,
+        width: boxWidth,
+        fontWeight,
+        letterSpacing: action.letterSpacing,
+        font,
+      });
       // The area picks view + width; explicit x/y (the model's fine
       // positioning) override where in/around it the text sits.
       const fromArea = area ? textAreaPlacement(area, height) : null;
@@ -150,9 +145,8 @@ function applyOne(action: DesignAction): string | null {
         height,
         fontSize,
         ...(action.color ? { color: resolveColor(action.color) } : {}),
-        ...(action.fontWeight !== undefined
-          ? { fontWeight: action.fontWeight }
-          : {}),
+        font,
+        fontWeight,
         ...(action.letterSpacing !== undefined
           ? { letterSpacing: action.letterSpacing }
           : {}),
@@ -162,7 +156,10 @@ function applyOne(action: DesignAction): string | null {
             ? { textAlign: "center" as const }
             : {}),
       });
-      return `Added text "${action.text}"${area ? ` in ${area.id}` : ""}`;
+      return (
+        `Added text "${action.text}"${area ? ` in ${area.id}` : ""}` +
+        (font !== DEFAULT_FONT ? `, set in ${getFont(font).label}` : "")
+      );
     }
 
     case "recolorElement": {
@@ -171,6 +168,31 @@ function applyOne(action: DesignAction): string | null {
       const color = resolveColor(action.color);
       store.updateElement(el.id, { color });
       return `Recolored ${describe(el)} ${color}`;
+    }
+
+    case "setFont": {
+      const el = resolveElement(design, action.target);
+      if (!el || el.type !== "text")
+        return `Could not find text to restyle (${action.target})`;
+      const fontWeight = snapWeight(action.font, action.fontWeight ?? el.fontWeight);
+      // Re-fit: fonts differ wildly in width. Start from the size the user
+      // (or AI) last chose, capped so a narrow font can't balloon the box.
+      const fit = fitTextBox(el.text, {
+        fontSize: el.fontSize,
+        width: el.width,
+        fontWeight,
+        letterSpacing: el.letterSpacing,
+        font: action.font,
+      });
+      store.updateElement(el.id, {
+        font: action.font,
+        fontWeight,
+        fontSize: fit.fontSize,
+        height: fit.height,
+        // Keep the box vertically centered where it was.
+        y: el.y + (el.height - fit.height) / 2,
+      });
+      return `Set ${describe(el)} in ${getFont(action.font).label}`;
     }
 
     case "moveElement": {

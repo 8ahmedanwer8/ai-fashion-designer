@@ -1,4 +1,5 @@
-import type { DesignState, PanelId } from "@/lib/types";
+import type { DesignState, FontId, PanelId } from "@/lib/types";
+import { FONTS, getFont } from "@/lib/fonts/registry";
 import type { AgentProvider, ChatTurn } from "./types";
 import type { AgentResponse, DesignAction, ElementSelector } from "../actions";
 import { hasPanel } from "../panels";
@@ -133,6 +134,18 @@ export class MockProvider implements AgentProvider {
       actions.push({ type: "deleteElement", target });
     }
 
+    // --- Fonts ("in a varsity font", "make the text hand-drawn") ---
+    const font = detectFont(msg);
+    if (font) {
+      const addIdx = actions.findIndex((a) => a.type === "addText");
+      if (addIdx >= 0) {
+        // Font for text added in this same request.
+        actions[addIdx] = { ...(actions[addIdx] as Extract<DesignAction, { type: "addText" }>), font };
+      } else {
+        actions.push({ type: "setFont", target: "lastText", font });
+      }
+    }
+
     // --- Recolor existing text ("make the text black") ---
     const textColor = detectTextColor(msg);
     if (textColor) {
@@ -232,6 +245,28 @@ function textContext(msg: string, color: string): boolean {
     `\\btext\\b(?:\\s+\\w+){0,2}\\s+\\b${color}\\b|\\b${color}\\b(?:\\s+\\w+){0,2}\\s+\\btext\\b`,
   );
   return re.test(msg);
+}
+
+/** Mood words → library fonts, only when the message is about type. */
+const FONT_MOODS: [RegExp, FontId][] = [
+  [/\b(varsity|college|collegiate)\b/, "graduate"],
+  [/\b(hand[- ]?drawn|handwritten|marker|graffiti|scribbl\w*)\b/, "permanent-marker"],
+  [/\b(serif|elegant|luxury|luxe|classy)\b/, "playfair"],
+  [/\b(mono|monospace|techy|code|terminal)\b/, "space-mono"],
+  [/\b(gothic|blackletter|old english|metal)\b/, "blackletter"],
+  [/\b(condensed|tall|bebas)\b/, "bebas-neue"],
+  [/\b(impact|heavy|loud)\b/, "anton"],
+  [/\b(sporty|athletic|jersey)\b/, "oswald"],
+  [/\b(chunky|wide|blocky)\b/, "archivo-black"],
+];
+
+function detectFont(msg: string): FontId | null {
+  if (!/\b(font|type|typeface|lettering|letters|text|style)\b/.test(msg)) return null;
+  for (const f of FONTS) {
+    if (msg.includes(f.label.toLowerCase())) return f.id;
+  }
+  for (const [re, id] of FONT_MOODS) if (re.test(msg)) return id;
+  return null;
 }
 
 const PANEL_WORDS: Record<string, PanelId> = {
@@ -344,6 +379,9 @@ function detectAddText(msg: string, original: string): DesignAction | null {
   const quoted = original.match(/["'“”']([^"'“”']+)["'“”']/);
   const sayMatch = original.match(/(?:say|saying|that says|reads?)\s+(.+)$/i);
   const text = (quoted?.[1] || sayMatch?.[1] || "NEW TEXT")
+    // "... CYBER XI in a varsity font" → "CYBER XI"
+    .replace(/\s+(?:in|with|using)\s+(?:a|an|the)?\s*[\w\s-]*?\b(?:font|type|typeface|lettering|style)\b.*$/i, "")
+    .replace(/\s+(?:on|for)\s+the\s+(?:back|front|chest)\b.*$/i, "")
     .trim()
     .replace(/[.!?,;:]+$/, "") // strip trailing punctuation
     .trim();
@@ -414,9 +452,11 @@ function describeAction(a: DesignAction): string {
     case "switchView":
       return `showing the ${a.view}`;
     case "addText":
-      return `added text "${a.text}"`;
+      return `added text "${a.text}"${a.font ? ` in ${getFont(a.font).label}` : ""}`;
     case "recolorElement":
       return `recolored the ${humanTarget(a.target)} ${a.color}`;
+    case "setFont":
+      return `set the ${humanTarget(a.target)} in ${getFont(a.font).label}`;
     case "moveElement":
       return `moved the ${humanTarget(a.target)}`;
     case "resizeElement":

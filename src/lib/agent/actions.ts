@@ -1,4 +1,4 @@
-import type { GarmentType, GarmentView, PanelColors, PanelId } from "@/lib/types";
+import type { FontId, GarmentType, GarmentView, PanelColors, PanelId } from "@/lib/types";
 import type { PrintAreaId } from "./printAreas";
 
 /**
@@ -18,6 +18,7 @@ export type DesignActionType =
   | "switchView"
   | "addText"
   | "recolorElement"
+  | "setFont"
   | "moveElement"
   | "resizeElement"
   | "deleteElement"
@@ -98,11 +99,21 @@ export interface AddTextAction {
   view?: GarmentView;
   x?: number;
   y?: number;
+  /** Library font id; defaults to Inter. */
+  font?: FontId;
   fontSize?: number;
   color?: string;
   fontWeight?: number;
   letterSpacing?: number;
   textAlign?: "left" | "center" | "right";
+}
+
+/** Change a text element's font (and optionally weight); the box is re-fit. */
+export interface SetFontAction {
+  type: "setFont";
+  target: ElementSelector;
+  font: FontId;
+  fontWeight?: number;
 }
 
 export interface RecolorElementAction {
@@ -184,6 +195,7 @@ export type DesignAction =
   | SwitchViewAction
   | AddTextAction
   | RecolorElementAction
+  | SetFontAction
   | MoveElementAction
   | ResizeElementAction
   | DeleteElementAction
@@ -210,6 +222,7 @@ export const ACTION_TYPES: DesignActionType[] = [
   "switchView",
   "addText",
   "recolorElement",
+  "setFont",
   "moveElement",
   "resizeElement",
   "deleteElement",

@@ -2,6 +2,8 @@ import type { DesignElement, DesignState } from "@/lib/types";
 import { designToSvg } from "./designToSvg";
 import { getPanels, panelColor } from "@/lib/agent/panels";
 import { safeColor } from "./garmentSvg";
+import { fontFaceCss, fontsUsed } from "@/lib/fonts/embedFonts";
+import { getFont } from "@/lib/fonts/registry";
 
 function elementRow(el: DesignElement): string {
   const common = `${el.view} · x:${Math.round(el.x)} y:${Math.round(el.y)} · ${Math.round(
@@ -11,7 +13,7 @@ function elementRow(el: DesignElement): string {
     return `<tr>
       <td><span class="badge">TEXT</span></td>
       <td>"${escapeHtml(el.text)}"</td>
-      <td>${el.fontSize}px · w${el.fontWeight}</td>
+      <td>${escapeHtml(getFont(el.font).label)} · ${el.fontSize}px · w${el.fontWeight}</td>
       <td><span class="swatch" style="background:${el.color}"></span>${el.color}</td>
       <td class="mono">${common}</td>
     </tr>`;
@@ -36,7 +38,7 @@ function escapeHtml(str: string): string {
  * Build a self-contained, printable HTML "design sheet" summarizing the design:
  * garment type, front + back previews, colors, and a table of all elements.
  */
-export function buildDesignSheetHtml(design: DesignState): string {
+export function buildDesignSheetHtml(design: DesignState, fontCss = ""): string {
   const frontSvg = designToSvg(design, { view: "front", background: "#f3f3f3" });
   const backSvg = designToSvg(design, { view: "back", background: "#f3f3f3" });
 
@@ -60,6 +62,8 @@ export function buildDesignSheetHtml(design: DesignState): string {
 <meta charset="utf-8" />
 <title>ThreadCraft AI — Design Sheet</title>
 <style>
+  ${fontCss}
+
   * { box-sizing: border-box; }
   body { font-family: Inter, system-ui, sans-serif; margin: 0; padding: 40px; color: #111; background: #fff; }
   header { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:2px solid #111; padding-bottom:16px; margin-bottom:28px; }
@@ -150,10 +154,15 @@ function panelSummary(design: DesignState): string {
     .join("&nbsp;&nbsp; ");
 }
 
-/** Open the design sheet in a new tab so the user can view / print / save it. */
-export function openDesignSheet(design: DesignState): void {
-  const html = buildDesignSheetHtml(design);
+/**
+ * Open the design sheet in a new tab so the user can view / print / save it.
+ * The tab is opened synchronously (inside the click) so popup blockers allow
+ * it, then filled once the fonts are inlined.
+ */
+export async function openDesignSheet(design: DesignState): Promise<void> {
   const win = window.open("", "_blank");
+  win?.document.write("<p style='font-family:system-ui;padding:40px'>Preparing design sheet…</p>");
+  const html = buildDesignSheetHtml(design, await fontFaceCss(fontsUsed(design)));
   if (!win) {
     // Popup blocked — fall back to a downloaded HTML file.
     const blob = new Blob([html], { type: "text/html" });

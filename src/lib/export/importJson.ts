@@ -7,6 +7,7 @@ import type {
   PanelColors,
 } from "@/lib/types";
 import { normalizePanel } from "@/lib/agent/panels";
+import { normalizeFont } from "@/lib/fonts/registry";
 import type { DesignFile } from "./exportJson";
 
 /**
@@ -135,6 +136,7 @@ function validateElement(value: unknown, index: number): DesignElement {
     ...base,
     type: "text",
     text: str("text", "TEXT"),
+    ...(normalizeFont(el.font) ? { font: normalizeFont(el.font)! } : {}),
     fontSize: num("fontSize", 32),
     color: str("color", "#ffffff"),
     fontWeight: num("fontWeight", 700),

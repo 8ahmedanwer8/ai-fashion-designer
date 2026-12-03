@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 
 import "./globals.css";
 import { cn } from "@/lib/utils";
+import { fontVariableClasses } from "@/lib/fonts/loaded";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -30,6 +31,7 @@ export default function RootLayout({
         className={cn(
           inter.variable,
           jetbrainsMono.variable,
+          fontVariableClasses,
           "font-sans antialiased bg-background text-foreground overflow-hidden",
         )}
       >

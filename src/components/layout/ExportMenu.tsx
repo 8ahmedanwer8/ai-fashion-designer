@@ -48,7 +48,9 @@ export function ExportMenu() {
   }
 
   function handleSheet() {
-    openDesignSheet(design);
+    openDesignSheet(design).catch((err) =>
+      alert(`Design sheet failed: ${(err as Error).message}`),
+    );
     setOpen(false);
   }
 

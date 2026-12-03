@@ -8,6 +8,8 @@ import {
   useDesignStore,
 } from "@/lib/store/designStore";
 import { GarmentMockup } from "./GarmentMockup";
+import { FONTS } from "@/lib/fonts/registry";
+import { warmFonts } from "@/lib/fonts/metrics";
 import { CanvasElement } from "./CanvasElement";
 import { PrintAreaOverlay } from "./PrintAreaOverlay";
 import { cn, isTypingTarget } from "@/lib/utils";
@@ -22,6 +24,14 @@ import { cn, isTypingTarget } from "@/lib/utils";
  */
 export function DesignCanvas() {
   const design = useDesignStore((s) => s.design);
+  // Warm the whole font library once the page is idle, so the AI's text
+  // fitting measures with real fonts and the picker previews don't flash.
+  useEffect(() => {
+    const all = FONTS.flatMap((f) => f.weights.map((w) => ({ font: f.id, fontWeight: w })));
+    const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 300));
+    ric(() => void warmFonts(all));
+  }, []);
+
   // Stable object so the garment SVG only re-renders when colors change.
   const garmentColors = useMemo(
     () => ({ garmentColor: design.garmentColor, panelColors: design.panelColors }),

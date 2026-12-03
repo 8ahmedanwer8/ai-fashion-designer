@@ -1,6 +1,7 @@
 import type { DesignElement, DesignState, GarmentView } from "@/lib/types";
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "@/lib/store/designStore";
 import { colorsOf } from "@/lib/agent/panels";
+import { fontStack } from "@/lib/fonts/loaded";
 import { garmentMarkup } from "./garmentSvg";
 
 /** XML-escape text content for safe SVG embedding. */
@@ -34,7 +35,7 @@ function renderElement(el: DesignElement): string {
 
   return (
     `<text x="${tx}" y="${ty}" ` +
-    `font-family="Inter, sans-serif" ` +
+    `font-family="${escapeXml(fontStack(el.font))}" ` +
     `font-size="${el.fontSize}" font-weight="${el.fontWeight}" ` +
     `letter-spacing="${letterSpacingPx}" ` +
     `fill="${el.color}" text-anchor="${anchor}" ` +
@@ -47,6 +48,11 @@ interface DesignSvgOptions {
   view?: GarmentView;
   /** Draw a backdrop rectangle (useful for PNG so it isn't transparent). */
   background?: string | null;
+  /**
+   * Inlined @font-face CSS (see fonts/embedFonts) so text renders in its real
+   * font even where the page's fonts aren't reachable.
+   */
+  fontCss?: string;
 }
 
 /**
@@ -58,7 +64,7 @@ export function designToSvg(
   options: DesignSvgOptions = {},
 ): string {
   const view = options.view ?? design.view;
-  const { background = null } = options;
+  const { background = null, fontCss = "" } = options;
   const elements = design.elements
     .filter((el) => el.view === view)
     .sort((a, b) => a.zIndex - b.zIndex)
@@ -70,6 +76,7 @@ export function designToSvg(
     : "";
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS_WIDTH}" height="${CANVAS_HEIGHT}" viewBox="0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}">
+  ${fontCss ? `<defs><style>${fontCss}</style></defs>` : ""}
   ${bg}
   ${garmentMarkup(design.garment, view, colorsOf(design), "export-garment")}
   <g>

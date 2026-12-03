@@ -1,6 +1,7 @@
 import type { DesignState, GarmentView } from "@/lib/types";
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "@/lib/store/designStore";
 import { designToSvg } from "./designToSvg";
+import { fontFaceCss, fontsUsed } from "@/lib/fonts/embedFonts";
 import { downloadBlob, makeFilename } from "./download";
 
 /** Rasterize an SVG string to a PNG Blob at the given scale. */
@@ -50,7 +51,8 @@ export async function exportDesignPng(
   view?: GarmentView,
 ): Promise<void> {
   const targetView = view ?? design.view;
-  const svg = designToSvg(design, { view: targetView, background: null });
+  const fontCss = await fontFaceCss(fontsUsed(design));
+  const svg = designToSvg(design, { view: targetView, background: null, fontCss });
   const blob = await svgToPngBlob(svg, 2, "#0f0f0f");
   downloadBlob(
     blob,

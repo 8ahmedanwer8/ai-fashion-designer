@@ -3,6 +3,7 @@
 import { useRef } from "react";
 
 import type { DesignElement } from "@/lib/types";
+import { fontStack } from "@/lib/fonts/loaded";
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
@@ -130,6 +131,7 @@ export function CanvasElement({ element, scale }: CanvasElementProps) {
       {element.type === "text" ? (
         <span
           style={{
+            fontFamily: fontStack(element.font),
             fontSize: element.fontSize,
             color: element.color,
             fontWeight: element.fontWeight,

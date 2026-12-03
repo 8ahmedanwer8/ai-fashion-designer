@@ -31,9 +31,24 @@ interface BaseElement {
   zIndex: number;
 }
 
+/** Fonts in the library (see lib/fonts/registry.ts). */
+export type FontId =
+  | "inter"
+  | "bebas-neue"
+  | "anton"
+  | "oswald"
+  | "graduate"
+  | "archivo-black"
+  | "permanent-marker"
+  | "playfair"
+  | "space-mono"
+  | "blackletter";
+
 export interface TextElement extends BaseElement {
   type: "text";
   text: string;
+  /** Library font; missing means the default (Inter). */
+  font?: FontId;
   fontSize: number;
   color: string;
   fontWeight: number;
