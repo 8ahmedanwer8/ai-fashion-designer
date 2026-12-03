@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import type { DesignState } from "@/lib/types";
 import { buildSystemPrompt, describeDesign } from "@/lib/agent/prompt";
+import { agentConfig, upstreamHeaders } from "@/lib/server/providerConfig";
 
 /**
  * Server-side AI endpoint.
@@ -10,17 +11,17 @@ import { buildSystemPrompt, describeDesign } from "@/lib/agent/prompt";
  * (OpenAI, Qwen/DashScope, OpenRouter, Together, local Ollama, ...). Swap
  * providers purely via env vars — no code change:
  *
- *   AGENT_API_KEY      required to enable the route
- *   AGENT_BASE_URL     defaults to https://api.openai.com/v1
- *   AGENT_MODEL        defaults to gpt-4o-mini
+ *   AGENT_API_KEY      enables the route (or set OPENROUTER_API_KEY alone)
+ *   AGENT_BASE_URL     defaults to OpenAI, or OpenRouter with an OpenRouter key
+ *   AGENT_MODEL        defaults to gpt-4o-mini / anthropic/claude-haiku-5.5
  *
  * The API key never reaches the browser.
  */
 export async function POST(req: Request) {
-  const apiKey = process.env.AGENT_API_KEY;
-  if (!apiKey) {
+  const cfg = agentConfig();
+  if (!cfg) {
     return NextResponse.json(
-      { error: "No AGENT_API_KEY configured. Using mock provider instead." },
+      { error: "No AGENT_API_KEY or OPENROUTER_API_KEY configured." },
       { status: 501 },
     );
   }
@@ -44,18 +45,12 @@ export async function POST(req: Request) {
     );
   }
 
-  const baseUrl = process.env.AGENT_BASE_URL ?? "https://api.openai.com/v1";
-  const model = process.env.AGENT_MODEL ?? "gpt-4o-mini";
-
   try {
-    const upstream = await fetch(`${baseUrl}/chat/completions`, {
+    const upstream = await fetch(`${cfg.baseUrl}/chat/completions`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers: upstreamHeaders(cfg),
       body: JSON.stringify({
-        model,
+        model: cfg.model,
         temperature: 0.2,
         response_format: { type: "json_object" },
         messages: [
@@ -83,7 +78,7 @@ export async function POST(req: Request) {
 
     let parsed: { reply?: string; actions?: unknown };
     try {
-      parsed = JSON.parse(content);
+      parsed = JSON.parse(stripCodeFence(content));
     } catch {
       parsed = { reply: content, actions: [] };
     }
@@ -115,4 +110,10 @@ function sanitizeHistory(raw: unknown): { role: string; content: string }[] {
     turns.push({ role, content: content.slice(0, 2000) });
   }
   return turns.slice(-12);
+}
+
+/** Some models wrap JSON in ```json fences even in JSON mode. */
+function stripCodeFence(text: string): string {
+  const m = text.trim().match(/^```(?:json)?\s*([\s\S]*?)\s*```$/);
+  return m ? m[1] : text;
 }

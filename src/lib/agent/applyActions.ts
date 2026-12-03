@@ -17,6 +17,8 @@ import { makePlaceholderGraphic } from "./placeholderGraphic";
 import {
   estimateTextHeight,
   findArea,
+  fitFontSize,
+  measureTextWidth,
   graphicAreaPlacement,
   rectsIntersect,
   textAreaPlacement,
@@ -70,21 +72,29 @@ function applyOne(action: DesignAction): string | null {
       const view = area ? area.view : (action.view ?? design.view);
       // If targeting a non-active view, switch so the user sees the result.
       if (view !== design.view) store.setView(view);
-      const fontSize = action.fontSize ?? 32;
       const boxWidth = area ? area.rect.width : 180;
-      const height = estimateTextHeight(
+      const fontSize = fitFontSize(
         action.text,
-        fontSize,
+        action.fontSize ?? 32,
         boxWidth,
+        action.fontWeight,
         action.letterSpacing,
       );
-      const placement = area
-        ? textAreaPlacement(area, height)
-        : {
-            x: action.x !== undefined ? clampX(action.x) : undefined,
-            y: action.y !== undefined ? clampY(action.y) : undefined,
-            width: undefined as number | undefined,
-          };
+      const oneLine =
+        measureTextWidth(action.text, fontSize, action.fontWeight, action.letterSpacing) <=
+        boxWidth;
+      const height = oneLine
+        ? Math.ceil(fontSize * 1.05 + 8)
+        : estimateTextHeight(action.text, fontSize, boxWidth, action.letterSpacing);
+      // The area picks view + width; explicit x/y (the model's fine
+      // positioning) override where in/around it the text sits.
+      const fromArea = area ? textAreaPlacement(area, height) : null;
+      const width = fromArea?.width ?? 180;
+      const placement = {
+        x: action.x !== undefined ? clampX(action.x, width) : fromArea?.x,
+        y: action.y !== undefined ? clampY(action.y, height) : fromArea?.y,
+        width: fromArea?.width,
+      };
       store.addText({
         text: action.text.toUpperCase(),
         view,
@@ -92,7 +102,7 @@ function applyOne(action: DesignAction): string | null {
         ...(placement.y !== undefined ? { y: placement.y } : {}),
         ...(placement.width !== undefined ? { width: placement.width } : {}),
         height,
-        ...(action.fontSize !== undefined ? { fontSize: action.fontSize } : {}),
+        fontSize,
         ...(action.color ? { color: resolveColor(action.color) } : {}),
         ...(action.fontWeight !== undefined
           ? { fontWeight: action.fontWeight }
@@ -171,19 +181,13 @@ function applyOne(action: DesignAction): string | null {
       if (view !== design.view) store.setView(view);
       const label = action.label ?? "GRAPHIC";
       const src = makePlaceholderGraphic(label, action.shape ?? "square", 240);
-      const placement = area
-        ? graphicAreaPlacement(area, action.size)
-        : {
-            size: action.size ?? 160,
-            x:
-              action.x !== undefined
-                ? clampX(action.x, action.size ?? 160)
-                : (undefined as number | undefined),
-            y:
-              action.y !== undefined
-                ? clampY(action.y, action.size ?? 160)
-                : (undefined as number | undefined),
-          };
+      const fromArea = area ? graphicAreaPlacement(area, action.size) : null;
+      const size = fromArea?.size ?? action.size ?? 160;
+      const placement = {
+        size,
+        x: action.x !== undefined ? clampX(action.x, size) : fromArea?.x,
+        y: action.y !== undefined ? clampY(action.y, size) : fromArea?.y,
+      };
       store.addImage(src, `Placeholder: ${label}`, {
         view,
         width: placement.size,
@@ -317,8 +321,8 @@ export function placeGeneratedImage(
   if (area) {
     const p = graphicAreaPlacement(area, opts.size);
     size = p.size;
-    x = p.x;
-    y = p.y;
+    x = opts.x ?? p.x;
+    y = opts.y ?? p.y;
   }
 
   const box = { x: clampX(x, size), y: clampY(y, size), width: size, height: size };

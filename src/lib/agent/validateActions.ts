@@ -102,8 +102,15 @@ function validateOne(item: unknown, index: number): OneResult {
       if (isNum(a.y)) action.y = a.y as number;
       if (isNum(a.fontSize)) action.fontSize = clamp(a.fontSize as number, 6, 200);
       if (isColor(a.color)) action.color = a.color as string;
-      if (isNum(a.fontWeight)) action.fontWeight = a.fontWeight as number;
-      if (isNum(a.letterSpacing)) action.letterSpacing = a.letterSpacing as number;
+      if (isNum(a.fontWeight))
+        action.fontWeight = clamp(Math.round((a.fontWeight as number) / 100) * 100, 100, 900);
+      if (isNum(a.letterSpacing)) {
+        // Letter spacing is in em. Models often send px ("2"); anything above
+        // 1em is treated as px and converted, then clamped to a sane range.
+        let ls = a.letterSpacing as number;
+        if (Math.abs(ls) > 1) ls = ls / (action.fontSize ?? 32);
+        action.letterSpacing = clamp(ls, -0.1, 0.5);
+      }
       if (typeof a.textAlign === "string" && ALIGNS.has(a.textAlign))
         action.textAlign = a.textAlign as "left" | "center" | "right";
       return ok(action);

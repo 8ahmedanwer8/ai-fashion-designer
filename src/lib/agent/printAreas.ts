@@ -143,6 +143,54 @@ export function textAreaPlacement(
   };
 }
 
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * Rendered width of one line of uppercase text. Uses the real font via an
+ * offscreen canvas in the browser; falls back to an average glyph width
+ * (~0.68em for bold uppercase sans) where there's no DOM.
+ */
+export function measureTextWidth(
+  text: string,
+  fontSize: number,
+  fontWeight = 700,
+  letterSpacing = 0.02,
+): number {
+  const upper = text.toUpperCase();
+  const tracking = upper.length * letterSpacing * fontSize;
+  if (typeof document !== "undefined") {
+    if (measureCtx === undefined) {
+      measureCtx = document.createElement("canvas").getContext("2d");
+    }
+    if (measureCtx) {
+      const family = getComputedStyle(document.body).fontFamily || "sans-serif";
+      measureCtx.font = `${fontWeight} ${fontSize}px ${family}`;
+      return measureCtx.measureText(upper).width + tracking;
+    }
+  }
+  return upper.length * fontSize * 0.68 + tracking;
+}
+
+/**
+ * Shrink a font size (never grow it) until single-line text fits the box
+ * width, so AI-added slogans stay on one line inside their print area instead
+ * of wrapping into whatever sits below. Gives up at `minSize` and lets it wrap.
+ */
+export function fitFontSize(
+  text: string,
+  fontSize: number,
+  boxWidth: number,
+  fontWeight?: number,
+  letterSpacing?: number,
+  minSize = 16,
+): number {
+  if (text.includes("\n")) return fontSize;
+  const width = measureTextWidth(text, fontSize, fontWeight, letterSpacing);
+  const usable = boxWidth * 0.94; // breathing room at the edges
+  if (width <= usable) return fontSize;
+  return Math.max(minSize, Math.floor((fontSize * usable) / width));
+}
+
 /**
  * Rough rendered height of an uppercase text block at a given box width, so
  * the element's bounding box actually contains its (possibly wrapped) text.

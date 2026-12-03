@@ -1,5 +1,5 @@
 import type { DesignState } from "@/lib/types";
-import { findContainingPrintArea } from "./printAreas";
+import { findContainingPrintArea, getPrintAreas } from "./printAreas";
 
 /**
  * Builds the system prompt that instructs a real LLM to respond ONLY with
@@ -21,14 +21,14 @@ Supported actions (use only these):
 - { "type": "setGarmentType", "garment": "tshirt" | "hoodie" }
 - { "type": "setGarmentColor", "color": "<hex like #111111 or a color name like cream>" }
 - { "type": "switchView", "view": "front" | "back" }
-- { "type": "addText", "text": "<string>", "area"?: <print area>, "view"?: "front"|"back", "x"?, "y"?, "fontSize"?, "color"?, "fontWeight"?, "letterSpacing"?, "textAlign"?: "left"|"center"|"right" }
+- { "type": "addText", "text": "<string>", "area"?: <print area>, "view"?: "front"|"back", "x"?, "y"?, "fontSize"?: <px>, "color"?, "fontWeight"?: 100-900, "letterSpacing"?: <em, e.g. 0.05>, "textAlign"?: "left"|"center"|"right" }
 - { "type": "recolorElement", "target": <selector>, "color": "<color>" }
 - { "type": "moveElement", "target": <selector>, "x"?, "y"?, "dx"?, "dy"? }
 - { "type": "resizeElement", "target": <selector>, "width"?, "height"?, "scale"? }
 - { "type": "deleteElement", "target": <selector> }
 - { "type": "applyLayout", "layout": "minimal" | "bold-center" | "left-chest" | "back-graphic" }
-- { "type": "addPlaceholderGraphic", "label"?, "area"?, "view"?, "x"?, "y"?, "size"?, "shape"?: "square"|"circle" }
-- { "type": "generateGraphic", "prompt": "<what artwork to generate>", "area"?, "view"?, "x"?, "y"?, "size"? }
+- { "type": "addPlaceholderGraphic", "label"?, "area"?, "view"?, "x"?, "y"?, "size"?: <px number>, "shape"?: "square"|"circle" }
+- { "type": "generateGraphic", "prompt": "<what artwork to generate>", "area"?, "view"?, "x"?, "y"?, "size"?: <px number> }
 
 Print areas — named placement targets on the garment. addText, addPlaceholderGraphic
 and generateGraphic accept "area", which also implies the view:
@@ -39,6 +39,11 @@ and generateGraphic accept "area", which also implies the view:
 - "back-neck": small text just under the back collar
 PREFER "area" whenever the request names a placement (chest logo, back print, under
 the collar, ...). Use raw x/y only for fine adjustments the areas can't express.
+If you pass "area" AND x/y, the area still picks the view and default size, but your
+x/y (top-left corner) set the exact position. The snapshot lists each area's
+rectangle and each element's box, so compute positions from those instead of
+guessing (e.g. to sit text under an image: y = image.y + image.h + 10), and keep
+everything inside the garment.
 
 Use "generateGraphic" ONLY when the user explicitly asks to generate/create new
 artwork, a logo, a graphic, or an illustration. For moving/resizing/recoloring
@@ -64,12 +69,17 @@ export function describeDesign(design: DesignState): string {
       const areaTag = area ? `, area:${area}` : "";
       const body =
         el.type === "text"
-          ? `{id:${el.id}, text:"${el.text}", view:${el.view}${areaTag}, x:${Math.round(el.x)}, y:${Math.round(el.y)}, color:${el.color}}`
-          : `{id:${el.id}, image:"${el.name}", view:${el.view}${areaTag}, x:${Math.round(el.x)}, y:${Math.round(el.y)}}`;
+          ? `{id:${el.id}, text:"${el.text}", view:${el.view}${areaTag}, ${box(el)}, color:${el.color}}`
+          : `{id:${el.id}, image:"${el.name}", view:${el.view}${areaTag}, ${box(el)}}`;
       return body;
     })
     .join(", ");
-  return `Current design: garment=${design.garment}, view=${design.view}, garmentColor=${design.garmentColor}, elements=[${els}]`;
+  const areas = (["front", "back"] as const)
+    .flatMap((view) => getPrintAreas(design.garment, view))
+    .map((a) => `${a.id}:${box(a.rect)}`)
+    .join(", ");
+  return `Current design: garment=${design.garment}, view=${design.view}, garmentColor=${design.garmentColor}, elements=[${els}]
+Print area rectangles for this ${design.garment}: ${areas}`;
 }
 
 /** The print area an element currently sits in, if any. */
@@ -84,4 +94,8 @@ function containingPrintArea(
   garment: DesignState["garment"],
 ): string | null {
   return findContainingPrintArea(el, garment, el.view)?.id ?? null;
+}
+
+function box(r: { x: number; y: number; width: number; height: number }): string {
+  return `x:${Math.round(r.x)}, y:${Math.round(r.y)}, w:${Math.round(r.width)}, h:${Math.round(r.height)}`;
 }
