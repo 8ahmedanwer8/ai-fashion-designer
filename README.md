@@ -1,47 +1,10 @@
 # ThreadCraft AI
 
-**Design garments by chatting.** An agentic AI design studio where an LLM assistant edits a live, structured canvas through validated tool calls — no prompt-to-image roulette, no "AI blob" output. Every element it places is a real, editable design object.
+**Design garments by chatting.** An AI design studio where the assistant edits a live canvas through validated tool calls, so everything it makes stays a real, editable design element instead of a flat AI image.
 
-> Try it: *"make this a black hoodie with a small left chest logo"*, *"add bold text on the back"*, *"generate a chrome cyberpunk logo"*, *"make the design more minimal"*.
+![Demo: chatting a hoodie design into existence](docs/demo.gif)
 
-## What makes it "agentic"
-
-The LLM never touches app state directly. It responds with a **structured action list** (tool calls) that is validated and applied through the same code path as manual editing:
-
-```
- you type ──▶ agent runtime ──▶ provider ──────────────▶ LLM
-                 │                  (mock | remote API)
-                 │                        │ reply + JSON actions
-                 │                        ▼
-                 │                 validateActions()   ← rejects malformed
-                 │                        │               tool calls
-                 │          ┌─────────────┴─────────────┐
-                 │     cheap edits               generateGraphic
-                 │          │                    (async image pipeline)
-                 ▼          ▼                          ▼
-             applyActions() ──▶ design store ◀── placeGeneratedImage()
-                                    │
-                    ┌───────────────┼────────────────┐
-                    ▼               ▼                ▼
-                 canvas        layers panel      export (PNG/SVG/JSON)
-```
-
-- **11 tool calls** the model can choose from: `addText`, `moveElement`, `recolorElement`, `resizeElement`, `deleteElement`, `setGarmentColor`, `applyLayout`, `generateGraphic`, …
-- **Semantic selectors** — the model can say `target: "logo"` or `"lastText"` instead of knowing internal ids
-- **Named print areas** — the garment is a real data model (`left-chest`, `front-center`, `back-neck`, …); actions place by `area` instead of guessing pixels, with a toggleable canvas overlay and off-print warnings
-- **Validation gate** — invalid actions are dropped and surfaced in chat before anything mutates
-- **One mutation path** — AI edits and manual edits call the same store methods, so they can never drift apart
-- **Split pipelines** — cheap canvas edits apply instantly; image generation runs async so chat never blocks
-- **Key safety** — API keys live only in server-side API routes; the browser never sees them
-
-## Features
-
-- Garment mockups (t-shirt / hoodie, front & back views) rendered as SVG
-- Drag, resize, recolor, layer and delete elements manually — or just ask the AI
-- AI image generation placed as normal editable elements
-- Layout presets (minimal, bold-center, left-chest, back-graphic)
-- Export: PNG, SVG, design-sheet, and lossless JSON round-trip (export → import)
-- Provider-agnostic: works offline with a mock provider; swap to any OpenAI-compatible LLM via env vars
+<p align="center"><sub>Recorded in offline mock mode: no API keys required.</sub></p>
 
 ## Quickstart
 
@@ -50,11 +13,68 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. The app runs in **mock mode** by default — a simulated LLM and SVG image provider, no keys required.
+Open http://localhost:3000. Try: *"make this a black hoodie with a small left chest logo"*, *"generate a chrome cyberpunk logo for the back"*, *"add bold text on the back that says CYBER XI"*.
+
+## What it does
+
+![Hoodie back with generated artwork and the chat panel](docs/hero.png)
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/tool-calls.png" alt="Tool calls shown in chat"></td>
+    <td width="33%"><img src="docs/print-areas.png" alt="Named print areas overlay"></td>
+    <td width="33%"><img src="docs/design-sheet.png" alt="Exported design sheet"></td>
+  </tr>
+  <tr>
+    <td><b>Transparent agent</b><br>Every reply shows the exact tool calls the model emitted, and what was applied.</td>
+    <td><b>Named print areas</b><br>The AI places things by <code>left-chest</code> or <code>back-center</code>, not by guessing pixels.</td>
+    <td><b>Real exports</b><br>PNG, SVG, a printable design sheet, and lossless JSON round-trip.</td>
+  </tr>
+</table>
+
+- **Chat or click:** drag, resize, recolor, layer and delete by hand, or just ask. Both go through the same code path.
+- **Undo/redo** across manual and AI edits.
+- **T-shirt and hoodie mockups**, front and back, in any color.
+- **Works offline:** a built-in mock LLM and image generator; plug in any OpenAI-compatible API when you want the real thing.
+
+## How it works
+
+The LLM never touches app state. It returns a list of **tool calls**, which are validated and then applied through the same store methods as manual editing:
+
+```
+ you type ──▶ agent runtime ──▶ provider (mock | remote LLM)
+                                       │ reply + JSON tool calls
+                                       ▼
+                               validateActions()   ← drops malformed calls
+                                       │
+                  ┌────────────────────┴───────────────────┐
+             canvas edits                           generateGraphic
+                  │                              (async image pipeline)
+                  ▼                                        ▼
+            applyActions() ──▶  design store  ◀── placeGeneratedImage()
+                                     │
+                     canvas · layers panel · export
+```
+
+<details>
+<summary><b>Development & technical details</b></summary>
+
+### Tech stack
+
+Next.js 14 (App Router) · React 18 · TypeScript · Zustand (+ zundo for undo/redo) · Tailwind CSS · lucide-react
+
+### Agent design
+
+- **11 tools** the model can call: `addText`, `moveElement`, `resizeElement`, `recolorElement`, `deleteElement`, `setGarmentType`, `setGarmentColor`, `switchView`, `applyLayout`, `addPlaceholderGraphic`, `generateGraphic`.
+- **Semantic selectors:** the model can target `"logo"`, `"lastText"` or `"selected"` instead of internal ids.
+- **Validation gate:** invalid actions are dropped and surfaced in chat before anything changes.
+- **Split pipelines:** canvas edits apply instantly; image generation runs async so chat never blocks.
+- **Multi-turn context:** follow-ups like *"make it bigger"* resolve against what the last turn touched.
+- **Key safety:** API keys live only in server-side API routes; the browser never sees them.
 
 ### Using a real LLM
 
-Works with any OpenAI-compatible chat API (OpenAI, OpenRouter, DeepSeek, Qwen/DashScope, local Ollama, …). Copy `.env.example` → `.env.local`:
+Works with any OpenAI-compatible chat API (OpenAI, OpenRouter, DeepSeek, Qwen, local Ollama, …). Copy `.env.example` to `.env.local`:
 
 ```bash
 NEXT_PUBLIC_AGENT_PROVIDER=remote
@@ -69,15 +89,15 @@ IMAGE_API_KEY=sk-...
 
 Restart the dev server after changing `NEXT_PUBLIC_*` vars.
 
-## Project structure
+### Project structure
 
 | Path | Purpose |
 |---|---|
-| `src/app/` | Next.js pages + server API routes (only place keys exist) |
-| `src/lib/types.ts` | `DesignState` — the design document schema, single source of truth |
+| `src/app/` | Next.js pages + server API routes (the only place keys exist) |
+| `src/lib/types.ts` | `DesignState`: the design document schema |
 | `src/lib/store/` | Zustand stores: `designStore` (the document), `agentStore` (chat pipeline) |
 | `src/lib/agent/actions.ts` | The tool-call contract (what the LLM may emit) |
-| `src/lib/agent/printAreas.ts` | Named print areas — garment placement data model |
+| `src/lib/agent/printAreas.ts` | Named print areas: the garment placement data model |
 | `src/lib/agent/prompt.ts` | System prompt describing tools + canvas to the model |
 | `src/lib/agent/validateActions.ts` | Validation gate before any mutation |
 | `src/lib/agent/applyActions.ts` | The single mutation handler for AI edits |
@@ -86,9 +106,15 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars.
 | `src/lib/export/` | PNG / SVG / JSON / design-sheet export |
 | `src/components/` | Canvas, panels, layout UI |
 
-## Tech stack
+### Scripts
 
-Next.js 14 (App Router) · React 18 · TypeScript · Zustand · Tailwind CSS · lucide-react
+| Command | |
+|---|---|
+| `npm run dev` | Dev server with hot reload |
+| `npm run build` / `npm start` | Production build / serve |
+| `npm run lint` | ESLint |
+
+</details>
 
 ## Roadmap
 
@@ -96,8 +122,9 @@ Next.js 14 (App Router) · React 18 · TypeScript · Zustand · Tailwind CSS · 
 - [x] Agent pipeline (tools, validation, application)
 - [x] Image generation pipeline
 - [x] Export / import
-- [x] Agent transparency: show raw tool calls in chat
-- [x] Multi-turn context for follow-up requests
-- [x] Named print areas (left-chest, back-full, …) as first-class placement targets
-- [x] Undo/redo across manual + AI edits (zundo temporal history)
-- [ ] Demo video & deployment
+- [x] Tool calls shown in chat
+- [x] Multi-turn context
+- [x] Named print areas
+- [x] Undo/redo across manual + AI edits
+- [x] Demo GIF
+- [ ] Deployment
