@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 
 import type { DesignState } from "@/lib/types";
 import { buildSystemPrompt, describeDesign } from "@/lib/agent/prompt";
-import { agentConfig, upstreamHeaders } from "@/lib/server/providerConfig";
+import { agentConfig } from "@/lib/server/providerConfig";
+import { chatJson, UpstreamError, type ChatMessage } from "@/lib/server/llm";
 
 /**
  * Server-side AI endpoint.
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const messages = [
+  const messages: ChatMessage[] = [
     { role: "system", content: buildSystemPrompt() },
     // Recent conversation, so follow-ups like "make it bigger" resolve.
     ...sanitizeHistory(body.history),
@@ -56,80 +57,28 @@ export async function POST(req: Request) {
   ];
 
   try {
-    // Models occasionally answer with prose around (or instead of) the JSON.
-    // Parse leniently, and retry once before giving up.
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const upstream = await fetch(`${cfg.baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: upstreamHeaders(cfg),
-        body: JSON.stringify({
-          model: cfg.model,
-          temperature: attempt === 0 ? 0.2 : 0,
-          response_format: { type: "json_object" },
-          messages,
-        }),
-      });
-
-      if (!upstream.ok) {
-        const text = await upstream.text().catch(() => "");
-        return NextResponse.json(
-          { error: `Upstream provider error: ${text || upstream.status}` },
-          { status: 502 },
-        );
-      }
-
-      const data = await upstream.json();
-      const content: string = data?.choices?.[0]?.message?.content ?? "";
-      const parsed = parseModelJson(content);
-      if (parsed) {
-        return NextResponse.json({
-          reply: typeof parsed.reply === "string" ? parsed.reply : "",
-          actions: Array.isArray(parsed.actions) ? parsed.actions : [],
-        });
-      }
-    }
-
-    return NextResponse.json({
-      reply: "Sorry, I garbled that response. Could you try asking again?",
-      actions: [],
-    });
+    const result = await chatJson(cfg, messages);
+    return NextResponse.json(
+      result ?? {
+        reply: "Sorry, I garbled that response. Could you try asking again?",
+        actions: [],
+      },
+    );
   } catch (err) {
     return NextResponse.json(
-      { error: `Request failed: ${(err as Error).message}` },
-      { status: 500 },
+      { error: (err as Error).message },
+      { status: err instanceof UpstreamError ? 502 : 500 },
     );
   }
-}
-
-/**
- * Pull the { reply, actions } object out of a model response: plain JSON,
- * JSON in a code fence, or JSON with prose before/after it.
- */
-function parseModelJson(content: string): { reply?: unknown; actions?: unknown } | null {
-  const candidates = [stripCodeFence(content)];
-  const first = content.indexOf("{");
-  const last = content.lastIndexOf("}");
-  if (first >= 0 && last > first) candidates.push(content.slice(first, last + 1));
-  for (const text of candidates) {
-    try {
-      const value = JSON.parse(text);
-      if (value && typeof value === "object" && ("actions" in value || "reply" in value)) {
-        return value;
-      }
-    } catch {
-      // try the next candidate
-    }
-  }
-  return null;
 }
 
 /**
  * Client-supplied history is untrusted input: keep only well-formed user /
  * assistant turns, cap the count (token cost) and per-turn length (abuse).
  */
-function sanitizeHistory(raw: unknown): { role: string; content: string }[] {
+function sanitizeHistory(raw: unknown): ChatMessage[] {
   if (!Array.isArray(raw)) return [];
-  const turns: { role: string; content: string }[] = [];
+  const turns: ChatMessage[] = [];
   for (const item of raw) {
     if (typeof item !== "object" || item === null) continue;
     const { role, content } = item as { role?: unknown; content?: unknown };
@@ -138,10 +87,4 @@ function sanitizeHistory(raw: unknown): { role: string; content: string }[] {
     turns.push({ role, content: content.slice(0, 2000) });
   }
   return turns.slice(-12);
-}
-
-/** Some models wrap JSON in ```json fences even in JSON mode. */
-function stripCodeFence(text: string): string {
-  const m = text.trim().match(/^```(?:json)?\s*([\s\S]*?)\s*```$/);
-  return m ? m[1] : text;
 }

@@ -80,6 +80,19 @@ Choose the font that matches the mood the user describes ("varsity", "hand-drawn
 "luxury", "techy") even when they don't name one, and say which font you chose.
 The app re-fits the text box to the new font automatically.
 
+Design principles (apparel print). Apply them to everything you place, even when
+the user doesn't ask:
+- Contrast: ink must read on the fabric under it (light ink on dark fabric and vice
+  versa); never place text on busy artwork without clear separation.
+- Hierarchy: one focal element per side; supporting text roughly 35-60% of the
+  headline size; don't crowd a print area with equal-weight items.
+- Scale: left-chest logos are small (fit the left-chest area); back prints are
+  large; tiny text under ~16px won't print cleanly.
+- Ink economy: screen prints look best with a few ink colors; reuse colors from
+  the artwork for type and panel accents instead of adding new ones.
+- Layout: keep elements inside print areas, centered on a shared axis, with
+  breathing room (~10px+) between them; no unintended overlaps.
+
 <selector> is an element id, or one of: "selected", "last", "lastText", "lastImage", "logo".
 
 Canvas is 600 wide x 700 tall. (0,0) is top-left.
@@ -155,4 +168,29 @@ function fontList(): string {
   return FONTS.map(
     (f) => `- "${f.id}": ${f.description} (weights ${f.weights.join("/")})`,
   ).join("\n");
+}
+
+/**
+ * Instructions for the self-check pass: the model sees a RENDER of the design
+ * it just edited and may return small corrective tool calls.
+ */
+export function buildReviewPrompt(): string {
+  return `${buildSystemPrompt()}
+
+SELF-CHECK MODE. You are now reviewing a rendered image of the design right after
+the edit you just made for the user. Compare it with what they asked for and with
+the design principles. You also get automated check findings; treat them as hints
+(some are deliberate choices, e.g. art the user placed over text on purpose).
+
+Only fix clear problems: illegible or low-contrast ink, unintended overlaps, art or
+text spilling off the print areas or garment (onto the waistband, sleeves or
+pocket), awkward size/position, a font that contradicts the requested mood.
+Check alignment too: center-chest and back prints should sit on the garment's
+center axis (x center = 300) unless the user placed them off-center on purpose;
+stacked elements should share that axis with ~10-20px gaps. Allowed actions ONLY: moveElement, resizeElement,
+rotateElement, recolorElement, setFont, setPanelColor. Never regenerate artwork,
+never undo or contradict what the user explicitly asked for, and keep fixes minimal.
+
+If it already looks right, return {"reply": "<one short sentence>", "actions": []}.
+Otherwise return {"reply": "<one short sentence saying what you fixed>", "actions": [...]}.`;
 }

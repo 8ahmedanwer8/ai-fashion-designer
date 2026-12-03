@@ -1,7 +1,8 @@
 import { create } from "zustand";
 
-import { useDesignStore } from "@/lib/store/designStore";
-import { runAgentTurn, runGeneration } from "@/lib/agent/runtime";
+import { asOneUndoStep, useDesignStore } from "@/lib/store/designStore";
+import { getAgentProviderId, runAgentTurn, runGeneration } from "@/lib/agent/runtime";
+import { runSelfCheck } from "@/lib/agent/review";
 import type { DesignAction } from "@/lib/agent/actions";
 import type { ChatTurn } from "@/lib/agent/providers/types";
 
@@ -19,6 +20,10 @@ export interface ChatMessage {
   generating?: boolean;
   /** Error message if generation failed. */
   generationError?: string;
+  /** "review" marks the automatic self-check that follows an AI turn. */
+  kind?: "review";
+  /** Self-check findings still present after its fixes. */
+  notes?: string[];
 }
 
 interface AgentStore {
@@ -26,6 +31,11 @@ interface AgentStore {
   isThinking: boolean;
   /** True while any image generation is in flight. */
   isGenerating: boolean;
+  /** True while the post-turn self-check runs. */
+  isReviewing: boolean;
+  /** Run the visual self-check after AI turns that change the design. */
+  selfCheck: boolean;
+  setSelfCheck: (on: boolean) => void;
   /** Send a user message through the agent pipeline. */
   send: (text: string) => Promise<void>;
   reset: () => void;
@@ -44,75 +54,116 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
   messages: [greeting],
   isThinking: false,
   isGenerating: false,
+  isReviewing: false,
+  selfCheck: true,
+  setSelfCheck: (on) => set({ selfCheck: on }),
 
   send: async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed || get().isThinking || get().isGenerating) return;
-
-    const userMsg: ChatMessage = { id: newId(), role: "user", text: trimmed };
-    set((s) => ({ messages: [...s.messages, userMsg], isThinking: true }));
-
-    // Pass the CURRENT design snapshot plus recent conversation as context,
-    // so follow-ups ("make it bigger") resolve without repeating oneself.
-    const design = useDesignStore.getState().design;
-    const history = buildHistory(get().messages);
-    const result = await runAgentTurn(trimmed, design, history);
-
-    const hasGeneration = result.pendingGenerations.length > 0;
-    const assistantId = newId();
-    const assistantMsg: ChatMessage = {
-      id: assistantId,
-      role: "assistant",
-      text: result.reply,
-      toolCalls: result.actions,
-      appliedSummaries: result.appliedSummaries,
-      errors: result.validationErrors.length
-        ? result.validationErrors
-        : undefined,
-      generating: hasGeneration,
-    };
-    set((s) => ({
-      messages: [...s.messages, assistantMsg],
-      isThinking: false,
-      isGenerating: hasGeneration,
-    }));
-
-    if (!hasGeneration) return;
-
-    // --- Async image-generation pipeline (separate from cheap edits) ---
-    const summaries: string[] = [...(result.appliedSummaries ?? [])];
-    let lastError: string | undefined;
-
-    for (const gen of result.pendingGenerations) {
-      const genResult = await runGeneration(gen);
-      if (genResult.ok) {
-        summaries.push(genResult.summary);
-      } else {
-        lastError = genResult.error;
-      }
-    }
-
-    // Patch the assistant message with the final result.
-    set((s) => ({
-      isGenerating: false,
-      messages: s.messages.map((m) =>
-        m.id === assistantId
-          ? {
-              ...m,
-              generating: false,
-              appliedSummaries: summaries,
-              generationError: lastError,
-              text: lastError
-                ? "I couldn't generate that image."
-                : "Done — generated and placed your artwork. You can move, resize, or delete it like any element.",
-            }
-          : m,
-      ),
-    }));
+    if (!trimmed || get().isThinking || get().isGenerating || get().isReviewing) return;
+    // The whole turn (tool calls, generated art, self-check fixes) is ONE
+    // undo step: Ctrl+Z reverts everything the assistant just did.
+    await asOneUndoStep(() => runTurn(trimmed));
   },
 
-  reset: () => set({ messages: [greeting], isThinking: false, isGenerating: false }),
+  reset: () =>
+    set({ messages: [greeting], isThinking: false, isGenerating: false, isReviewing: false }),
 }));
+
+// Module-level access for the turn helpers below.
+const setChat = (
+  partial: Partial<AgentStore> | ((s: AgentStore) => Partial<AgentStore>),
+) => useAgentStore.setState(partial);
+const getChat = () => useAgentStore.getState();
+
+/** One user turn: model call → cheap edits → image generation → self-check. */
+async function runTurn(trimmed: string): Promise<void> {
+  const designBefore = useDesignStore.getState().design;
+
+  const userMsg: ChatMessage = { id: newId(), role: "user", text: trimmed };
+  setChat((s) => ({ messages: [...s.messages, userMsg], isThinking: true }));
+
+  // Pass the CURRENT design snapshot plus recent conversation as context,
+  // so follow-ups ("make it bigger") resolve without repeating oneself.
+  const history = buildHistory(getChat().messages);
+  const result = await runAgentTurn(trimmed, designBefore, history);
+
+  const hasGeneration = result.pendingGenerations.length > 0;
+  const assistantId = newId();
+  const assistantMsg: ChatMessage = {
+    id: assistantId,
+    role: "assistant",
+    text: result.reply,
+    toolCalls: result.actions,
+    appliedSummaries: result.appliedSummaries,
+    errors: result.validationErrors.length ? result.validationErrors : undefined,
+    generating: hasGeneration,
+  };
+  setChat((s) => ({
+    messages: [...s.messages, assistantMsg],
+    isThinking: false,
+    isGenerating: hasGeneration,
+  }));
+
+  if (hasGeneration) await runGenerations(assistantId, result);
+  await maybeSelfCheck(trimmed, designBefore);
+}
+
+/** Async image-generation pipeline (separate from cheap edits). */
+async function runGenerations(
+  assistantId: string,
+  result: Awaited<ReturnType<typeof runAgentTurn>>,
+): Promise<void> {
+  const summaries: string[] = [...(result.appliedSummaries ?? [])];
+  let lastError: string | undefined;
+
+  for (const gen of result.pendingGenerations) {
+    const genResult = await runGeneration(gen);
+    if (genResult.ok) summaries.push(genResult.summary);
+    else lastError = genResult.error;
+  }
+
+  // Patch the assistant message with the final result.
+  setChat((s) => ({
+    isGenerating: false,
+    messages: s.messages.map((m) =>
+      m.id === assistantId
+        ? {
+            ...m,
+            generating: false,
+            appliedSummaries: summaries,
+            generationError: lastError,
+            text: lastError
+              ? "I couldn't generate that image."
+              : "Done — generated and placed your artwork. You can move, resize, or delete it like any element.",
+          }
+        : m,
+    ),
+  }));
+}
+
+/** One self-check pass, only if the turn actually changed the design. */
+async function maybeSelfCheck(request: string, designBefore: unknown): Promise<void> {
+  if (!getChat().selfCheck || useDesignStore.getState().design === designBefore) return;
+  setChat({ isReviewing: true });
+  try {
+    const check = await runSelfCheck(request, { vision: getAgentProviderId() === "remote" });
+    const msg: ChatMessage = {
+      id: newId(),
+      role: "assistant",
+      kind: "review",
+      text: check.reply,
+      toolCalls: check.actions.length ? check.actions : undefined,
+      appliedSummaries: check.appliedSummaries.length ? check.appliedSummaries : undefined,
+      notes: check.remaining.length ? check.remaining.map((r) => r.message) : undefined,
+    };
+    setChat((s) => ({ messages: [...s.messages, msg] }));
+  } catch (err) {
+    console.warn("Self-check failed", err);
+  } finally {
+    setChat({ isReviewing: false });
+  }
+}
 
 /**
  * Convert chat messages into provider-ready context turns. The hardcoded

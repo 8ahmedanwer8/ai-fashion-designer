@@ -28,12 +28,15 @@ export function RightSidebar() {
   const messages = useAgentStore((s) => s.messages);
   const isThinking = useAgentStore((s) => s.isThinking);
   const isGenerating = useAgentStore((s) => s.isGenerating);
+  const isReviewing = useAgentStore((s) => s.isReviewing);
+  const selfCheck = useAgentStore((s) => s.selfCheck);
+  const setSelfCheck = useAgentStore((s) => s.setSelfCheck);
   const send = useAgentStore((s) => s.send);
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const providerId = getAgentProviderId();
-  const busy = isThinking || isGenerating;
+  const busy = isThinking || isGenerating || isReviewing;
 
   // Auto-scroll to newest message.
   useEffect(() => {
@@ -41,7 +44,7 @@ export function RightSidebar() {
       top: scrollRef.current.scrollHeight,
       behavior: "smooth",
     });
-  }, [messages, isThinking, isGenerating]);
+  }, [messages, isThinking, isGenerating, isReviewing]);
 
   function submit(text: string) {
     if (!text.trim() || busy) return;
@@ -63,9 +66,24 @@ export function RightSidebar() {
         <span className="font-mono text-[11px] font-bold uppercase tracking-widest">
           AI Assistant
         </span>
-        <span className="rounded bg-secondary px-2 py-0.5 font-mono text-[9px] uppercase text-muted-foreground">
-          {providerId === "mock" ? "Mock" : "Live"} · Tools
-        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => setSelfCheck(!selfCheck)}
+            title="After each AI edit, check the rendered design and fix clear problems"
+            className={cn(
+              "rounded px-2 py-0.5 font-mono text-[9px] uppercase transition-colors",
+              selfCheck
+                ? "bg-amber-400/15 text-amber-300"
+                : "bg-secondary text-muted-foreground line-through",
+            )}
+            aria-pressed={selfCheck}
+          >
+            Self-check
+          </button>
+          <span className="rounded bg-secondary px-2 py-0.5 font-mono text-[9px] uppercase text-muted-foreground">
+            {providerId === "mock" ? "Mock" : "Live"} · Tools
+          </span>
+        </div>
       </div>
 
       {/* Messages */}
@@ -75,6 +93,7 @@ export function RightSidebar() {
             <MessageBubble key={m.id} message={m} />
           ))}
           {isThinking && <ThinkingBubble />}
+          {isReviewing && <ReviewingBubble />}
         </div>
       </ScrollArea>
 
@@ -134,6 +153,7 @@ export function RightSidebar() {
 
 function MessageBubble({ message }: { message: ChatMessage }) {
   const isUser = message.role === "user";
+  const isReview = message.kind === "review";
   return (
     <div
       className={cn(
@@ -141,15 +161,22 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         isUser && "items-end",
       )}
     >
-      <span className="font-mono text-[10px] font-bold uppercase text-muted-foreground">
-        {isUser ? "You" : "Assistant"}
+      <span
+        className={cn(
+          "font-mono text-[10px] font-bold uppercase",
+          isReview ? "text-amber-300/80" : "text-muted-foreground",
+        )}
+      >
+        {isUser ? "You" : isReview ? "Self-check" : "Assistant"}
       </span>
       <div
         className={cn(
           "max-w-[90%] rounded-xl px-3.5 py-3 text-[13px] leading-relaxed",
           isUser
             ? "rounded-tr-sm bg-primary text-primary-foreground"
-            : "rounded-tl-sm border border-border bg-background text-foreground",
+            : isReview
+              ? "rounded-tl-sm border border-amber-400/25 bg-amber-400/5 text-[12px] text-foreground/90"
+              : "rounded-tl-sm border border-border bg-background text-foreground",
         )}
       >
         {message.text}
@@ -218,6 +245,20 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         </div>
       )}
 
+      {/* Self-check notes (findings it left alone) */}
+      {message.notes && message.notes.length > 0 && (
+        <div className="flex max-w-[90%] flex-col gap-1 rounded-lg border border-amber-400/25 bg-amber-400/5 px-3 py-2">
+          <span className="font-mono text-[9px] font-bold uppercase tracking-wide text-amber-300/80">
+            Notes
+          </span>
+          {message.notes.map((n, i) => (
+            <span key={i} className="text-[11px] text-foreground/70">
+              • {n}
+            </span>
+          ))}
+        </div>
+      )}
+
       {/* Validation errors (dropped actions) */}
       {message.errors && message.errors.length > 0 && (
         <div className="flex max-w-[90%] flex-col gap-1 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
@@ -245,6 +286,20 @@ function ThinkingBubble() {
         <Dot delay="0ms" />
         <Dot delay="150ms" />
         <Dot delay="300ms" />
+      </div>
+    </div>
+  );
+}
+
+function ReviewingBubble() {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="font-mono text-[10px] font-bold uppercase text-amber-300/80">
+        Self-check
+      </span>
+      <div className="flex max-w-[90%] items-center gap-2 rounded-xl rounded-tl-sm border border-amber-400/25 bg-amber-400/5 px-3.5 py-2.5">
+        <span className="h-3 w-3 animate-spin rounded-full border-2 border-amber-300 border-t-transparent" />
+        <span className="text-[12px] text-foreground/80">Looking at the design…</span>
       </div>
     </div>
   );

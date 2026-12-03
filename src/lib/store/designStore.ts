@@ -306,3 +306,28 @@ export const useDesignStore = create<DesignStore>()(
     },
   ),
 );
+
+/**
+ * Run `fn` (sync or async) as ONE undo step: history is paused while it runs,
+ * then the pre-run design is recorded as a single entry. An AI turn applies
+ * many store mutations (several tool calls, image placement, self-check
+ * fixes); this makes Ctrl+Z revert the whole turn at once. Nested calls fold
+ * into the outermost one.
+ */
+export async function asOneUndoStep<T>(fn: () => Promise<T> | T): Promise<T> {
+  const temporal = useDesignStore.temporal;
+  if (!temporal.getState().isTracking) return fn();
+  const before = useDesignStore.getState().design;
+  temporal.getState().pause();
+  try {
+    return await fn();
+  } finally {
+    temporal.getState().resume();
+    if (useDesignStore.getState().design !== before) {
+      temporal.setState((t) => ({
+        pastStates: [...t.pastStates, { design: before }].slice(-50),
+        futureStates: [],
+      }));
+    }
+  }
+}
