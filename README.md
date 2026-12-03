@@ -37,6 +37,16 @@ Open http://localhost:3000. It runs offline with a built-in mock AI by default; 
 - **T-shirt and hoodie mockups**, front and back, in any color.
 - **One key to go live:** an OpenRouter key powers both chat and image generation, or plug in any OpenAI-compatible API. Without a key it runs on a built-in mock.
 
+## Panels & colorways
+
+The garment isn't one flat shape: it's a set of named panels (body, sleeves, cuffs, hood, waistband, pocket, drawstrings; or a tee's collar) that the AI and the editor color separately. Ask for colorways and the AI defines each one completely in a single tool call, so you can click between them.
+
+![Asking for three colorways, then switching between them](docs/colorways.gif)
+
+![Three AI-made colorways of the same hoodie](docs/colorways.png)
+
+<p align="center"><sub><i>"Give me 3 colorways for this hoodie"</i>: one <code>createColorway</code> tool call each, with panel accents chosen so the white print stays readable.</sub></p>
+
 ## How it works
 
 The LLM never touches app state. It returns a list of **tool calls**, which are validated and then applied through the same store methods as manual editing:
@@ -65,7 +75,8 @@ Next.js 14 (App Router) · React 18 · TypeScript · Zustand (+ zundo for undo/r
 
 ### Agent design
 
-- **11 tools** the model can call: `addText`, `moveElement`, `resizeElement`, `recolorElement`, `deleteElement`, `setGarmentType`, `setGarmentColor`, `switchView`, `applyLayout`, `addPlaceholderGraphic`, `generateGraphic`.
+- **15 tools** the model can call: `addText`, `moveElement`, `resizeElement`, `recolorElement`, `deleteElement`, `setGarmentType`, `setGarmentColor`, `setPanelColor`, `createColorway`, `saveColorway`, `applyColorway`, `switchView`, `applyLayout`, `addPlaceholderGraphic`, `generateGraphic`.
+- **Structured garment:** the model sees the garment's panels, their colors, the print-area rectangles and every element's box, so it edits the garment as data instead of guessing.
 - **Semantic selectors:** the model can target `"logo"`, `"lastText"` or `"selected"` instead of internal ids.
 - **Validation gate:** invalid actions are dropped and surfaced in chat before anything changes.
 - **Split pipelines:** canvas edits apply instantly; image generation runs async so chat never blocks.
@@ -104,7 +115,9 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 | `src/lib/types.ts` | `DesignState`: the design document schema |
 | `src/lib/store/` | Zustand stores: `designStore` (the document), `agentStore` (chat pipeline) |
 | `src/lib/agent/actions.ts` | The tool-call contract (what the LLM may emit) |
-| `src/lib/agent/printAreas.ts` | Named print areas: the garment placement data model |
+| `src/lib/agent/printAreas.ts` | Named print areas: where artwork can go |
+| `src/lib/agent/panels.ts` | Garment panels: what the garment is made of, each separately colorable |
+| `src/lib/export/garmentSvg.ts` | Panel geometry + the one garment renderer shared by canvas and exports |
 | `src/lib/agent/prompt.ts` | System prompt describing tools + canvas to the model |
 | `src/lib/agent/validateActions.ts` | Validation gate before any mutation |
 | `src/lib/agent/applyActions.ts` | The single mutation handler for AI edits |
@@ -134,4 +147,9 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 - [x] Named print areas
 - [x] Undo/redo across manual + AI edits
 - [x] Demo GIF
+- [x] Garment panels + colorways
+- [ ] Font library the AI can choose from
+- [ ] Art that blends into the fabric (background removal, garment-aware prompts, rotation)
+- [ ] Design brief + visual self-check loop
+- [ ] Side-by-side design variations
 - [ ] Deployment
