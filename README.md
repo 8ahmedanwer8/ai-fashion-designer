@@ -57,6 +57,16 @@ Ten apparel fonts, from varsity block letters to blackletter. Describe a mood an
 
 <p align="center"><sub>Exports embed the exact font files, so the PNG and the printable design sheet match the canvas.</sub></p>
 
+## Art that prints onto the fabric
+
+Generated art used to land as an opaque square, like a sticker. Now the image model is told the garment, its color and where the art will print, and returns it on a flat background that the app cuts away (an edge flood fill with soft edges, so enclosed parts of the art survive). The art is trimmed, placed at its real aspect ratio, and can be tilted by asking or with a slider.
+
+![Generating art on a navy hoodie, restoring and removing its background, then asking to tilt it](docs/blend.gif)
+
+![Raw generation vs background removed, and art designed for a light fabric](docs/blend.png)
+
+<p align="center"><sub>The original is kept, so any image (uploads too) can have its background removed or restored from the image panel.</sub></p>
+
 ## How it works
 
 The LLM never touches app state. It returns a list of **tool calls**, which are validated and then applied through the same store methods as manual editing:
@@ -85,7 +95,7 @@ Next.js 14 (App Router) · React 18 · TypeScript · Zustand (+ zundo for undo/r
 
 ### Agent design
 
-- **16 tools** the model can call: `addText`, `setFont`, `moveElement`, `resizeElement`, `recolorElement`, `deleteElement`, `setGarmentType`, `setGarmentColor`, `setPanelColor`, `createColorway`, `saveColorway`, `applyColorway`, `switchView`, `applyLayout`, `addPlaceholderGraphic`, `generateGraphic`.
+- **17 tools** the model can call: `addText`, `setFont`, `moveElement`, `resizeElement`, `rotateElement`, `recolorElement`, `deleteElement`, `setGarmentType`, `setGarmentColor`, `setPanelColor`, `createColorway`, `saveColorway`, `applyColorway`, `switchView`, `applyLayout`, `addPlaceholderGraphic`, `generateGraphic`.
 - **Structured garment:** the model sees the garment's panels, their colors, the print-area rectangles and every element's box, so it edits the garment as data instead of guessing.
 - **Semantic selectors:** the model can target `"logo"`, `"lastText"` or `"selected"` instead of internal ids.
 - **Validation gate:** invalid actions are dropped and surfaced in chat before anything changes.
@@ -127,6 +137,7 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 | `src/lib/agent/actions.ts` | The tool-call contract (what the LLM may emit) |
 | `src/lib/agent/printAreas.ts` | Named print areas: where artwork can go |
 | `src/lib/agent/panels.ts` | Garment panels: what the garment is made of, each separately colorable |
+| `src/lib/image/removeBackground.ts` | Client-side cut-out: edge flood fill, soft edges, trim + downscale |
 | `src/lib/fonts/` | Font library (registry the AI picks from), next/font loading, real-font text fitting, export embedding |
 | `src/lib/export/garmentSvg.ts` | Panel geometry + the one garment renderer shared by canvas and exports |
 | `src/lib/agent/prompt.ts` | System prompt describing tools + canvas to the model |
@@ -160,7 +171,7 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 - [x] Demo GIF
 - [x] Garment panels + colorways
 - [x] Font library the AI can choose from
-- [ ] Art that blends into the fabric (background removal, garment-aware prompts, rotation)
+- [x] Art that prints onto the fabric (background removal, garment-aware prompts, rotation)
 - [ ] Design brief + visual self-check loop
 - [ ] Side-by-side design variations
 - [ ] Deployment

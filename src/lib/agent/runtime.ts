@@ -147,7 +147,10 @@ export async function runGeneration(
 
     // Cut the flat background away so the art prints onto the fabric instead
     // of sitting on it as a square. Never fatal: fall back to the original.
-    const cut = await removeBackground(result.src).catch(() => null);
+    const cut = await removeBackground(result.src).catch((err) => {
+      console.warn("Background removal failed; placing the original.", err);
+      return null;
+    });
 
     placeGeneratedImage(cut?.src ?? result.src, result.label, {
       view: action.view,
