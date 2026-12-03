@@ -44,7 +44,16 @@ export function detectGenerationView(
  */
 export function isGenerationRequest(userRequest: string): boolean {
   const msg = userRequest.toLowerCase();
-  return /\b(generate|create|design|draw|make)\b[\w\s]*\b(graphic|art|artwork|logo|image|illustration|design|print|picture|pattern)\b/.test(
-    msg,
-  );
+  const subject =
+    "(graphic|art|artwork|logo|image|illustration|design|print|picture|pattern)";
+  // Strong verbs always mean "produce new artwork".
+  if (new RegExp(`\\b(generate|create|draw|design)\\b[\\w\\s]*\\b${subject}\\b`).test(msg)) {
+    return true;
+  }
+  // "make" is ambiguous ("make this a black hoodie with a small logo" is a
+  // garment edit). Only treat it as generation when it directly introduces the
+  // artwork: "make a/an/me a ... logo", with no garment noun in between.
+  return new RegExp(
+    `\\bmake\\s+(?:me\\s+)?(?:a|an)\\b(?:(?!hoodie|t-?shirt|tee|garment)[\\w\\s])*\\b${subject}\\b`,
+  ).test(msg);
 }

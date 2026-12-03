@@ -22,10 +22,12 @@ const TSHIRT_BODY =
   "Q160 580 180 580 L420 580 Q440 580 440 560 L440 280 " +
   "L490 300 L530 250 L480 175 L420 150 Z";
 
+// Long raglan-ish sleeves down to ribbed cuffs (~y 560), so the hoodie
+// reads as a hoodie rather than a t-shirt with a hood.
 const HOODIE_BODY =
-  "M175 200 L110 220 L60 300 L100 355 L165 330 L165 590 " +
-  "Q165 612 188 612 L412 612 Q435 612 435 590 L435 330 " +
-  "L500 355 L540 300 L490 220 L425 200 Z";
+  "M175 200 L112 222 Q78 300 62 400 L48 548 L106 556 L128 420 L165 340 L165 590 " +
+  "Q165 612 188 612 L412 612 Q435 612 435 590 L435 340 " +
+  "L472 420 L494 556 L552 548 L538 400 Q522 300 488 222 L425 200 Z";
 
 const HOODIE_HOOD =
   "M205 205 Q300 120 395 205 Q360 245 300 248 Q240 245 205 205 Z";
@@ -56,6 +58,8 @@ export function getGarmentGeometry(
   } else {
     details.push({ d: "M205 205 Q300 150 395 205" });
   }
+  // Ribbed cuffs.
+  details.push({ d: "M50 530 L108 538" }, { d: "M550 530 L492 538" });
 
   return {
     body: HOODIE_BODY,

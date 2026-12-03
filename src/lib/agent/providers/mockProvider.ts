@@ -294,13 +294,13 @@ function describeAction(a: DesignAction): string {
     case "addText":
       return `added text "${a.text}"`;
     case "recolorElement":
-      return `recolored the ${a.target} ${a.color}`;
+      return `recolored the ${humanTarget(a.target)} ${a.color}`;
     case "moveElement":
-      return `repositioned the ${a.target}`;
+      return `moved the ${humanTarget(a.target)}`;
     case "resizeElement":
-      return `resized the ${a.target}`;
+      return `resized the ${humanTarget(a.target)}`;
     case "deleteElement":
-      return `removed the ${a.target}`;
+      return `removed the ${humanTarget(a.target)}`;
     case "applyLayout":
       return `applied a ${a.layout} layout`;
     case "addPlaceholderGraphic":
@@ -309,6 +309,23 @@ function describeAction(a: DesignAction): string {
       return `generated artwork`;
     default:
       return "updated the design";
+  }
+}
+
+/** Semantic selectors read as plain words in chat replies. */
+function humanTarget(target: ElementSelector): string {
+  switch (target) {
+    case "lastText":
+      return "text";
+    case "lastImage":
+    case "logo":
+      return "graphic";
+    case "selected":
+      return "selected element";
+    case "last":
+      return "last element";
+    default:
+      return "element";
   }
 }
 

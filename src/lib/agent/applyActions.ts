@@ -15,8 +15,10 @@ import type {
 import { resolveColor } from "./colors";
 import { makePlaceholderGraphic } from "./placeholderGraphic";
 import {
+  estimateTextHeight,
   findArea,
   graphicAreaPlacement,
+  rectsIntersect,
   textAreaPlacement,
 } from "./printAreas";
 
@@ -68,8 +70,16 @@ function applyOne(action: DesignAction): string | null {
       const view = area ? area.view : (action.view ?? design.view);
       // If targeting a non-active view, switch so the user sees the result.
       if (view !== design.view) store.setView(view);
+      const fontSize = action.fontSize ?? 32;
+      const boxWidth = area ? area.rect.width : 180;
+      const height = estimateTextHeight(
+        action.text,
+        fontSize,
+        boxWidth,
+        action.letterSpacing,
+      );
       const placement = area
-        ? textAreaPlacement(area, action.fontSize ?? 32)
+        ? textAreaPlacement(area, height)
         : {
             x: action.x !== undefined ? clampX(action.x) : undefined,
             y: action.y !== undefined ? clampY(action.y) : undefined,
@@ -81,6 +91,7 @@ function applyOne(action: DesignAction): string | null {
         ...(placement.x !== undefined ? { x: placement.x } : {}),
         ...(placement.y !== undefined ? { y: placement.y } : {}),
         ...(placement.width !== undefined ? { width: placement.width } : {}),
+        height,
         ...(action.fontSize !== undefined ? { fontSize: action.fontSize } : {}),
         ...(action.color ? { color: resolveColor(action.color) } : {}),
         ...(action.fontWeight !== undefined
@@ -246,7 +257,8 @@ function applyLayout(layout: LayoutPreset): string {
       const text = topText(design);
       if (text) {
         // Left chest = upper-left quadrant of the garment, small.
-        store.moveElement(text.id, 150, 250);
+        const area = findArea("left-chest", design.garment)!.rect;
+        store.moveElement(text.id, area.x, area.y + 20);
         store.resizeElement(text.id, 110, 30);
         store.updateElement(text.id, { fontSize: 18, fontWeight: 600 });
       }
@@ -309,13 +321,20 @@ export function placeGeneratedImage(
     y = p.y;
   }
 
-  return store.addImage(src, label, {
-    view,
-    width: size,
-    height: size,
-    x: clampX(x, size),
-    y: clampY(y, size),
-  });
+  const box = { x: clampX(x, size), y: clampY(y, size), width: size, height: size };
+  const id = store.addImage(src, label, { view, ...box });
+
+  // Artwork goes behind type: any text it lands on is raised above it, so a
+  // generated back graphic never hides the slogan the user already added.
+  const after = useDesignStore.getState().design;
+  let top = Math.max(...after.elements.map((el) => el.zIndex));
+  for (const el of after.elements) {
+    if (el.type === "text" && el.view === view && rectsIntersect(el, box)) {
+      store.updateElement(el.id, { zIndex: ++top });
+    }
+  }
+  useDesignStore.getState().selectElement(id);
+  return id;
 }
 
 // --- selector resolution ---

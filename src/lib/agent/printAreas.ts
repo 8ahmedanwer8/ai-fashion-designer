@@ -70,8 +70,8 @@ const AREA_DEFS: AreaDef[] = [
     label: "Left Chest",
     view: "front",
     description: "small logo, upper-left of the chest",
-    rect: { x: 150, y: 245, width: 85, height: 70 },
-    hoodieRect: { x: 150, y: 275, width: 85, height: 70 },
+    rect: { x: 178, y: 245, width: 85, height: 70 },
+    hoodieRect: { x: 182, y: 275, width: 85, height: 70 },
   },
   {
     id: "front-neck",
@@ -142,6 +142,42 @@ export function textAreaPlacement(
 }
 
 /**
+ * Rough rendered height of an uppercase text block at a given box width, so
+ * the element's bounding box actually contains its (possibly wrapped) text.
+ * Uses an average glyph width for bold uppercase sans (~0.68em) plus
+ * letter-spacing, and the canvas's 1.05 line-height.
+ */
+export function estimateTextHeight(
+  text: string,
+  fontSize: number,
+  width: number,
+  letterSpacing = 0.02,
+): number {
+  const charWidth = fontSize * (0.68 + letterSpacing);
+  const perLine = Math.max(1, Math.floor(width / charWidth));
+  let lines = 0;
+  for (const para of text.toUpperCase().split("\n")) {
+    let current = 0;
+    lines += 1;
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      const len = word.length;
+      if (current === 0) current = len;
+      else if (current + 1 + len <= perLine) current += 1 + len;
+      else {
+        lines += 1;
+        current = len;
+      }
+      // A single word longer than the line wraps mid-word (break-words).
+      while (current > perLine) {
+        lines += 1;
+        current -= perLine;
+      }
+    }
+  }
+  return Math.ceil(lines * fontSize * 1.05 + 8);
+}
+
+/**
  * Placement for a (square) GRAPHIC in an area: fitted to the area's shorter
  * side (or the requested size, clamped to fit) and centered.
  */
@@ -180,7 +216,7 @@ export function intersectsAnyPrintArea(
   return findContainingPrintArea(box, garment, view) !== null;
 }
 
-function rectsIntersect(a: Rect, b: Rect): boolean {
+export function rectsIntersect(a: Rect, b: Rect): boolean {
   return (
     a.x < b.x + b.width &&
     a.x + a.width > b.x &&
