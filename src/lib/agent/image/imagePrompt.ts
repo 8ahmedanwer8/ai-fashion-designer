@@ -47,7 +47,8 @@ export function buildImagePrompt(userRequest: string, ctx?: PrintContext): strin
     `${p}. Apparel print artwork for the ${ctx.placement ?? "front"} of a ${fabric} ${garment}: ` +
     `bold, clean, high-contrast colors chosen to stand out on that fabric, crisp edges suitable for screen printing. ` +
     `One isolated graphic, centered, filling most of the frame, on a perfectly flat solid ${key} background: ` +
-    `no scene, no texture, no gradient, no shadow, no frame, no border, no garment mockup.`
+    `no scene, no texture, no gradient, no shadow, no frame, no border, no garment mockup, ` +
+    `and no square or rectangular panel behind the subject; the subject's own silhouette is the edge of the print.`
   );
 }
 

@@ -106,7 +106,7 @@ async function runTurn(trimmed: string): Promise<void> {
   }));
 
   if (hasGeneration) await runGenerations(assistantId, result);
-  await maybeSelfCheck(trimmed, designBefore);
+  await maybeSelfCheck(trimmed, designBefore, result.actions);
 }
 
 /** Async image-generation pipeline (separate from cheap edits). */
@@ -143,11 +143,18 @@ async function runGenerations(
 }
 
 /** One self-check pass, only if the turn actually changed the design. */
-async function maybeSelfCheck(request: string, designBefore: unknown): Promise<void> {
+async function maybeSelfCheck(
+  request: string,
+  designBefore: unknown,
+  turnActions: DesignAction[],
+): Promise<void> {
   if (!getChat().selfCheck || useDesignStore.getState().design === designBefore) return;
   setChat({ isReviewing: true });
   try {
-    const check = await runSelfCheck(request, { vision: getAgentProviderId() === "remote" });
+    const check = await runSelfCheck(request, {
+      vision: getAgentProviderId() === "remote",
+      turnActions,
+    });
     const msg: ChatMessage = {
       id: newId(),
       role: "assistant",

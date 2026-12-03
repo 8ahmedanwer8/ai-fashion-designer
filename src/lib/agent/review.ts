@@ -3,7 +3,7 @@ import { useDesignStore } from "@/lib/store/designStore";
 import { designToSvg } from "@/lib/export/designToSvg";
 import { svgToPngBlob } from "@/lib/export/exportPng";
 import { fontFaceCss, fontsUsed } from "@/lib/fonts/embedFonts";
-import type { DesignAction, DesignActionType } from "./actions";
+import { formatActionParams, type DesignAction, type DesignActionType } from "./actions";
 import { applyActions } from "./applyActions";
 import { checkDesign, type DesignIssue } from "./designCheck";
 import { validateActions } from "./validateActions";
@@ -42,7 +42,7 @@ const ALLOWED: ReadonlySet<DesignActionType> = new Set<DesignActionType>([
 
 export async function runSelfCheck(
   request: string,
-  { vision }: { vision: boolean },
+  { vision, turnActions = [] }: { vision: boolean; turnActions?: DesignAction[] },
 ): Promise<SelfCheckResult> {
   const design = useDesignStore.getState().design;
   const findings = checkDesign(design);
@@ -53,7 +53,7 @@ export async function runSelfCheck(
 
   if (vision) {
     try {
-      const review = await reviewWithVision(request, design, findings);
+      const review = await reviewWithVision(request, design, findings, turnActions);
       actions = review.actions;
       reply = review.reply;
       usedVision = true;
@@ -96,6 +96,7 @@ async function reviewWithVision(
   request: string,
   design: DesignState,
   findings: DesignIssue[],
+  turnActions: DesignAction[],
 ): Promise<{ reply: string; actions: DesignAction[] }> {
   const views = (["front", "back"] as GarmentView[]).filter((v) =>
     design.elements.some((el) => el.view === v),
@@ -127,6 +128,8 @@ async function reviewWithVision(
       design: lean,
       renders,
       findings: findings.map((f) => f.message),
+      // What the assistant changed this turn, so it can own (and fix) it.
+      turnCalls: turnActions.map((a) => `${a.type} ${formatActionParams(a)}`),
     }),
   });
   if (!res.ok) throw new Error(`review ${res.status}: ${await res.text().catch(() => "")}`);

@@ -221,13 +221,29 @@ function applyOne(action: DesignAction): string | null {
       }
       width = clamp(width, 8, CANVAS_WIDTH);
       height = clamp(height, 8, CANVAS_HEIGHT);
-      store.resizeElement(el.id, width, height);
-      // Keep text legible when scaled.
-      if (el.type === "text" && action.scale !== undefined) {
-        store.updateElement(el.id, {
-          fontSize: Math.max(8, Math.round(el.fontSize * action.scale)),
+      if (el.type === "text") {
+        // Text scales with its box (by the tighter axis), then the box is
+        // re-fit so the text stays on one line instead of wrapping into
+        // whatever sits below. Keeps the box's center.
+        const factor = Math.min(width / el.width, height / el.height);
+        const fit = fitTextBox(el.text, {
+          fontSize: Math.max(8, Math.round(el.fontSize * factor)),
+          width,
+          fontWeight: el.fontWeight,
+          letterSpacing: el.letterSpacing,
+          font: el.font,
+          minSize: 8,
         });
+        store.updateElement(el.id, {
+          width,
+          height: fit.height,
+          fontSize: fit.fontSize,
+          x: el.x + (el.width - width) / 2,
+          y: el.y + (el.height - fit.height) / 2,
+        });
+        return `Resized ${describe(el)}`;
       }
+      store.resizeElement(el.id, width, height);
       return `Resized ${describe(el)}`;
     }
 

@@ -28,6 +28,7 @@ export async function POST(req: Request) {
     design?: DesignState;
     renders?: { view?: string; src?: string }[];
     findings?: string[];
+    turnCalls?: string[];
   };
   try {
     body = await req.json();
@@ -55,6 +56,11 @@ export async function POST(req: Request) {
     .slice(0, 12)
     .map((f) => `- ${f.slice(0, 300)}`);
 
+  const turnCalls = (body.turnCalls ?? [])
+    .filter((c): c is string => typeof c === "string")
+    .slice(0, 20)
+    .map((c) => `- ${c.slice(0, 300)}`);
+
   const messages: ChatMessage[] = [
     { role: "system", content: buildReviewPrompt() },
     {
@@ -65,6 +71,7 @@ export async function POST(req: Request) {
           text:
             `The user asked: "${(body.request ?? "").slice(0, 500)}"\n` +
             `${describeDesign(design)}\n` +
+            `Tool calls you made this turn:\n${turnCalls.length ? turnCalls.join("\n") : "- none"}\n` +
             `Automated check findings:\n${findings.length ? findings.join("\n") : "- none"}\n` +
             `Renders follow (${renders.map((r) => r.view).join(", ")} view).`,
         },

@@ -62,10 +62,11 @@ const AREA_DEFS: AreaDef[] = [
     label: "Front Center",
     view: "front",
     description: "large chest print, centered on the front",
-    // Starts below the left-chest band so the two never overlap; on the
-    // hoodie it stops above the kangaroo pocket (y≈470).
-    rect: { x: 200, y: 330, width: 200, height: 200 },
-    hoodieRect: { x: 195, y: 335, width: 210, height: 130 },
+    // A full chest print: from under the neckline down to just above the
+    // hoodie's kangaroo pocket (y≈470). It overlaps the left-chest area on
+    // purpose; a design uses one or the other.
+    rect: { x: 200, y: 280, width: 200, height: 220 },
+    hoodieRect: { x: 190, y: 285, width: 220, height: 175 },
   },
   {
     id: "left-chest",

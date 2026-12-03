@@ -26,14 +26,15 @@ export function checkDesign(design: DesignState): DesignIssue[] {
     const label = el.type === "text" ? `"${el.text}"` : `image "${el.name}"`;
 
     if (el.type === "text") {
+      // Any real text/art collision, whichever is layered on top.
       const overArt = sameView.filter(
-        (o) => o.type === "image" && overlapFraction(el, o) > 0.3 && o.zIndex < el.zIndex,
+        (o) => o.type === "image" && overlapFraction(el, o) > 0.15,
       );
       if (overArt.length) {
         issues.push({
           kind: "text-over-art",
           elementId: el.id,
-          message: `Text ${label} sits on top of artwork and may be hard to read.`,
+          message: `Text ${label} collides with artwork and may be hard to read.`,
         });
       } else {
         // Text printed straight on fabric: check ink vs fabric contrast.
