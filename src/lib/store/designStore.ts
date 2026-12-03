@@ -60,9 +60,9 @@ const initialDesign: DesignState = {
       type: "text",
       view: "front",
       text: "CYBER XI",
-      x: 210,
-      y: 300,
-      width: 180,
+      x: 195,
+      y: 375, // centered in the hoodie's front-center print area
+      width: 210,
       height: 50,
       zIndex: 1,
       fontSize: 34,

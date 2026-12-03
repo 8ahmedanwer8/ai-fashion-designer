@@ -62,16 +62,18 @@ const AREA_DEFS: AreaDef[] = [
     label: "Front Center",
     view: "front",
     description: "large chest print, centered on the front",
-    rect: { x: 200, y: 280, width: 200, height: 200 },
-    hoodieRect: { x: 200, y: 310, width: 200, height: 190 },
+    // Starts below the left-chest band so the two never overlap; on the
+    // hoodie it stops above the kangaroo pocket (y≈470).
+    rect: { x: 200, y: 330, width: 200, height: 200 },
+    hoodieRect: { x: 195, y: 335, width: 210, height: 130 },
   },
   {
     id: "left-chest",
     label: "Left Chest",
     view: "front",
     description: "small logo, upper-left of the chest",
-    rect: { x: 178, y: 245, width: 85, height: 70 },
-    hoodieRect: { x: 182, y: 275, width: 85, height: 70 },
+    rect: { x: 178, y: 235, width: 85, height: 70 },
+    hoodieRect: { x: 182, y: 255, width: 85, height: 70 },
   },
   {
     id: "front-neck",
@@ -144,7 +146,7 @@ export function textAreaPlacement(
 /**
  * Rough rendered height of an uppercase text block at a given box width, so
  * the element's bounding box actually contains its (possibly wrapped) text.
- * Uses an average glyph width for bold uppercase sans (~0.68em) plus
+ * Uses an average glyph width for bold uppercase sans (~0.62em) plus
  * letter-spacing, and the canvas's 1.05 line-height.
  */
 export function estimateTextHeight(
@@ -153,7 +155,7 @@ export function estimateTextHeight(
   width: number,
   letterSpacing = 0.02,
 ): number {
-  const charWidth = fontSize * (0.68 + letterSpacing);
+  const charWidth = fontSize * (0.62 + letterSpacing);
   const perLine = Math.max(1, Math.floor(width / charWidth));
   let lines = 0;
   for (const para of text.toUpperCase().split("\n")) {
