@@ -33,7 +33,7 @@ Open http://localhost:3000. It runs offline with a built-in mock AI by default; 
 </table>
 
 - **Chat or click:** drag, resize, restyle, recolor, layer and delete by hand, or just ask. Both go through the same code path.
-- **Undo/redo** across manual and AI edits.
+- **Undo/redo** across manual and AI edits; a whole AI turn undoes in one step.
 - **T-shirt and hoodie mockups**, front and back, with every panel separately colorable.
 - **One key to go live:** an OpenRouter key powers both chat and image generation, or plug in any OpenAI-compatible API. Without a key it runs on a built-in mock.
 
@@ -66,6 +66,16 @@ Generated art used to land as an opaque square, like a sticker. Now the image mo
 ![Raw generation vs background removed, and art designed for a light fabric](docs/blend.png)
 
 <p align="center"><sub>The original is kept, so any image (uploads too) can have its background removed or restored from the image panel.</sub></p>
+
+## Design sense + self-check
+
+The assistant works from a short apparel design brief (ink contrast, one focal point per side, print sizes, few ink colors, alignment), so it e.g. recolors white text when you make the hoodie white. After every AI turn that changes the design, a **self-check** renders the garment to an image and shows it to a vision model along with rule-based findings (contrast, collisions, off-print, tiny text). It can return small corrective tool calls, validated like everything else, and they're rolled back if they make the checks worse.
+
+![Generating a tiger for the front: it lands on the existing text, then the self-check spots the collision and fixes the layout](docs/selfcheck.gif)
+
+![The design after the AI turn vs after the self-check](docs/selfcheck.png)
+
+<p align="center"><sub>The whole turn, self-check fixes included, is a single undo step. Without an API key, the rule checks still run and apply their own safe fixes.</sub></p>
 
 ## How it works
 
@@ -142,6 +152,8 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 | `src/lib/export/garmentSvg.ts` | Panel geometry + the one garment renderer shared by canvas and exports |
 | `src/lib/agent/prompt.ts` | System prompt describing tools + canvas to the model |
 | `src/lib/agent/validateActions.ts` | Validation gate before any mutation |
+| `src/lib/agent/designCheck.ts` | Rule-based design checks (contrast, collisions, off-print, tiny text) |
+| `src/lib/agent/review.ts` + `src/app/api/review/` | Visual self-check: render → vision model → corrective tool calls |
 | `src/lib/agent/applyActions.ts` | The single mutation handler for AI edits |
 | `src/lib/agent/providers/` | Mock + remote LLM providers |
 | `src/lib/agent/image/` | Image generation (mock SVG / remote API) |
@@ -172,6 +184,6 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 - [x] Garment panels + colorways
 - [x] Font library the AI can choose from
 - [x] Art that prints onto the fabric (background removal, garment-aware prompts, rotation)
-- [ ] Design brief + visual self-check loop
+- [x] Design brief + visual self-check loop
 - [ ] Side-by-side design variations
 - [ ] Deployment
