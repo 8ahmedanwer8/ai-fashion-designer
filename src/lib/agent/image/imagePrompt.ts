@@ -47,9 +47,10 @@ export function buildImagePrompt(userRequest: string, ctx?: PrintContext): strin
   const key = dark ? "pure black (#000000)" : "pure white (#FFFFFF)";
   const method =
     ctx.technique === "embroidery"
-      ? `designed to be EMBROIDERED: flat solid color areas only, at most 6 thread colors, bold simple shapes with thick ` +
-        `outlines, no gradients, no shading, no photographic detail, no thin lines, no small text; ` +
-        `colors chosen to stand out on that fabric. `
+      ? `designed to be EMBROIDERED, drawn as clean FLAT vector artwork: solid color areas only, at most 6 colors, ` +
+        `bold simple shapes with thick outlines, no gradients, no shading, no thin lines, no small text. ` +
+        `Do NOT draw stitches, thread texture, fabric or any embroidery effect: the stitching is applied afterwards. ` +
+        `Colors chosen to stand out on that fabric. `
       : `bold, clean, high-contrast colors chosen to stand out on that fabric, crisp edges suitable for screen printing. `;
   return (
     `${p}. Apparel ${ctx.technique === "embroidery" ? "embroidery" : "print"} artwork for the ${ctx.placement ?? "front"} of a ${fabric} ${garment}: ` +

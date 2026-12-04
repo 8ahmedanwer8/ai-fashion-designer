@@ -19,11 +19,12 @@ export function embroideryFilterMarkup(id: string): string {
     `<feComposite in="textured" in2="SourceAlpha" operator="in" result="threads"/>` +
     // 2. raised edge
     `<feGaussianBlur in="SourceAlpha" stdDeviation="1.4" result="dome"/>` +
-    `<feSpecularLighting in="dome" surfaceScale="3" specularConstant="0.5" specularExponent="14" lighting-color="#ffffff" result="spec">` +
+    `<feSpecularLighting in="dome" surfaceScale="2.5" specularConstant="0.45" specularExponent="20" lighting-color="#ffffff" result="spec">` +
     `<feDistantLight azimuth="225" elevation="48"/>` +
     `</feSpecularLighting>` +
     `<feComposite in="spec" in2="SourceAlpha" operator="in" result="sheen"/>` +
-    `<feComposite in="threads" in2="sheen" operator="arithmetic" k1="0" k2="1" k3="0.55" k4="0" result="lit"/>` +
+    // A light sheen only: a strong one washes every thread color out.
+    `<feComposite in="threads" in2="sheen" operator="arithmetic" k1="0" k2="1" k3="0.25" k4="0" result="lit"/>` +
     // 3. thickness shadow
     `<feGaussianBlur in="SourceAlpha" stdDeviation="0.9" result="sblur"/>` +
     `<feOffset in="sblur" dx="0.8" dy="1.3" result="soff"/>` +

@@ -67,6 +67,14 @@ Generated art used to land as an opaque square, like a sticker. Now the image mo
 
 <p align="center"><sub>The original is kept, so any image (uploads too) can have its background removed or restored from the image panel.</sub></p>
 
+## Embroidery
+
+Any text or artwork can be printed or **embroidered**. Embroidered art is designed for it from the start (the image model is asked for flat, bold, few-color art), then reduced to a handful of flat thread colors and rendered stitched: satin sheen, raised edge, thread shadow, identical on the canvas and in exports. The agent knows the craft's limits (few threads, no hairline text) and the design sheet lists every element's thread colors for a digitizer.
+
+![Asking for an embroidered crest and embroidered text, then toggling the crest between print and embroidery](docs/embroidery.gif)
+
+![The same crest printed vs embroidered, and embroidered text](docs/embroidery.png)
+
 ## It sees the design
 
 Every chat turn carries a render of the garment (each side with content, real fonts and colors) next to an exact text description of every element. So the assistant knows what the artwork actually *looks like*, not just its name: it can describe it, pull colors from it for panels and type, and keep text off its focal point.
@@ -157,6 +165,7 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 | `src/lib/agent/actions.ts` | The tool-call contract (what the LLM may emit) |
 | `src/lib/agent/printAreas.ts` | Named print areas: where artwork can go |
 | `src/lib/agent/panels.ts` | Garment panels: what the garment is made of, each separately colorable |
+| `src/lib/image/threadPalette.ts` + `src/lib/export/embroideryFilter.ts` | Embroidery: thread-color reduction and the shared stitched render |
 | `src/lib/image/removeBackground.ts` | Client-side cut-out: edge flood fill, soft edges, trim + downscale |
 | `src/lib/fonts/` | Font library (registry the AI picks from), next/font loading, real-font text fitting, export embedding |
 | `src/lib/export/garmentSvg.ts` | Panel geometry + the one garment renderer shared by canvas and exports |
@@ -197,4 +206,6 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 - [x] Art that prints onto the fabric (background removal, garment-aware prompts, rotation)
 - [x] Design brief + visual self-check loop
 - [x] The assistant sees a render of the design on every turn
+- [x] Embroidery as a technique (thread colors, stitched render, production checks)
+- [ ] Garment construction as parameters (pockets, yokes, stitching, trims)
 - [ ] Deployment
