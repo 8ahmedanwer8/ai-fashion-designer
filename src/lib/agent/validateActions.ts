@@ -248,6 +248,11 @@ function validateOne(item: unknown, index: number): OneResult {
     case "generateGraphic": {
       if (typeof a.prompt !== "string" || a.prompt.trim() === "")
         return fail(index, "generateGraphic needs a non-empty prompt.");
+      if (isGarmentPhotoPrompt(a.prompt))
+        return fail(
+          index,
+          "generateGraphic is for print artwork, not a photo or mockup of a whole garment.",
+        );
       const action: GenerateGraphicAction = { type, prompt: a.prompt };
       if (isArea(a.area)) action.area = a.area;
       if (isView(a.view)) action.view = a.view as "front" | "back";
@@ -295,4 +300,18 @@ function isArea(v: unknown): v is PrintAreaId {
 }
 function clamp(v: number, min: number, max: number): number {
   return Math.min(Math.max(v, min), max);
+}
+
+/**
+ * A prompt that asks for a picture OF a garment (product shot, mockup,
+ * flat-lay) rather than artwork to print ON it. Pasting a whole product
+ * description sometimes makes the model forward it verbatim, which would put a
+ * photo of a hoodie on the hoodie.
+ */
+export function isGarmentPhotoPrompt(prompt: string): boolean {
+  const p = prompt.toLowerCase();
+  const garment = /\b(hoodie|sweatshirt|t-?shirt|tee|jacket|garment|apparel|outfit|clothing)\b/.test(p);
+  const shot =
+    /\b(product (photo|photography|shot)|studio (shot|photo|lighting)|mock-?up|flat-?lay|lookbook|worn by|on a model|mannequin|photoshoot)\b/.test(p);
+  return garment && shot;
 }

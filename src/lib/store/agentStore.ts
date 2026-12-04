@@ -133,9 +133,11 @@ async function runGenerations(
             generating: false,
             appliedSummaries: summaries,
             generationError: lastError,
+            // Keep the model's own reply (it often explains choices or what
+            // it couldn't do); only fall back to a generic line if it was empty.
             text: lastError
-              ? "I couldn't generate that image."
-              : "Done — generated and placed your artwork. You can move, resize, or delete it like any element.",
+              ? `${m.text ? `${m.text}\n\n` : ""}I couldn't generate the artwork.`
+              : m.text || "Done — generated and placed your artwork.",
           }
         : m,
     ),
