@@ -185,5 +185,4 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 - [x] Font library the AI can choose from
 - [x] Art that prints onto the fabric (background removal, garment-aware prompts, rotation)
 - [x] Design brief + visual self-check loop
-- [ ] Side-by-side design variations
 - [ ] Deployment
