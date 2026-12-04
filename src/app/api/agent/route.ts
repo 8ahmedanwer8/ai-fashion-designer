@@ -4,6 +4,7 @@ import type { DesignState } from "@/lib/types";
 import { buildSystemPrompt, describeDesign } from "@/lib/agent/prompt";
 import { agentConfig } from "@/lib/server/providerConfig";
 import { chatJson, UpstreamError, type ChatMessage } from "@/lib/server/llm";
+import { renderParts, sanitizeRenders } from "@/lib/server/renders";
 
 /**
  * Server-side AI endpoint.
@@ -31,6 +32,7 @@ export async function POST(req: Request) {
     message?: string;
     design?: DesignState;
     history?: unknown;
+    renders?: unknown;
   };
   try {
     body = await req.json();
@@ -46,13 +48,28 @@ export async function POST(req: Request) {
     );
   }
 
+  const renders = sanitizeRenders(body.renders);
   const messages: ChatMessage[] = [
     { role: "system", content: buildSystemPrompt() },
     // Recent conversation, so follow-ups like "make it bigger" resolve.
     ...sanitizeHistory(body.history),
     // The CURRENT design snapshot always comes last (it reflects all prior
     // actions) followed by the new user message.
-    { role: "user", content: describeDesign(design) },
+    {
+      role: "user",
+      content: renders.length
+        ? [
+            {
+              type: "text",
+              text:
+                `${describeDesign(design)}\n` +
+                `Rendered images of the design follow (${renders.map((r) => r.view).join(", ")} view): ` +
+                "this is what it currently looks like.",
+            },
+            ...renderParts(renders),
+          ]
+        : describeDesign(design),
+    },
     { role: "user", content: message },
   ];
 

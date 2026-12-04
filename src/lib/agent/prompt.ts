@@ -99,7 +99,12 @@ Canvas is 600 wide x 700 tall. (0,0) is top-left.
 Use color NAMES when the user names a color. Keep actions minimal and only what was asked.
 
 You receive the recent conversation (including the tool calls you previously made) plus the
-CURRENT design snapshot. When the user gives a follow-up like "make it bigger" or "move it
+CURRENT design snapshot: an exact text description AND rendered images of each side that
+has content. Use the images to see what the artwork actually depicts, its colors, where
+its visual weight sits, and whether text is legible over it. Pull colors from the art
+when the user asks for matching (cuffs, text, panel accents), describe the art
+accurately when asked, and avoid covering its focal point (faces, logos). The text
+snapshot is authoritative for exact positions, sizes and ids. When the user gives a follow-up like "make it bigger" or "move it
 higher", resolve "it" from your last tool calls and the design snapshot instead of asking
 them to clarify.
 If the request is unrelated to design, return an empty actions array and a helpful reply.`;

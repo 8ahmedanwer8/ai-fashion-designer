@@ -2,6 +2,7 @@ import type { DesignState } from "@/lib/types";
 import type { AgentProvider, ChatTurn } from "./types";
 import type { AgentResponse } from "../actions";
 import { formatActionParams } from "../actions";
+import { leanDesign, renderDesignViews } from "../renderForModel";
 
 /**
  * Calls the server-side /api/agent route, which talks to a real LLM. The route
@@ -17,12 +18,20 @@ export class RemoteProvider implements AgentProvider {
     design: DesignState,
     history?: ChatTurn[],
   ): Promise<AgentResponse> {
+    // The model SEES the current design (rendered with real fonts and
+    // colors) as well as reading its exact structure. A failed render isn't
+    // fatal: the turn just goes out text-only.
+    const renders = await renderDesignViews(design).catch((err) => {
+      console.warn("Could not render the design for the model.", err);
+      return [];
+    });
     const res = await fetch("/api/agent", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         message: userMessage,
-        design,
+        design: leanDesign(design),
+        renders,
         history: (history ?? []).map(serializeTurn),
       }),
     });

@@ -1,8 +1,6 @@
-import type { DesignState, GarmentView } from "@/lib/types";
+import type { DesignState } from "@/lib/types";
 import { useDesignStore } from "@/lib/store/designStore";
-import { designToSvg } from "@/lib/export/designToSvg";
-import { svgToPngBlob } from "@/lib/export/exportPng";
-import { fontFaceCss, fontsUsed } from "@/lib/fonts/embedFonts";
+import { leanDesign, renderDesignViews } from "./renderForModel";
 import { formatActionParams, type DesignAction, type DesignActionType } from "./actions";
 import { applyActions } from "./applyActions";
 import { checkDesign, type DesignIssue } from "./designCheck";
@@ -98,27 +96,8 @@ async function reviewWithVision(
   findings: DesignIssue[],
   turnActions: DesignAction[],
 ): Promise<{ reply: string; actions: DesignAction[] }> {
-  const views = (["front", "back"] as GarmentView[]).filter((v) =>
-    design.elements.some((el) => el.view === v),
-  );
-  if (views.length === 0) views.push(design.view);
-
-  const fontCss = await fontFaceCss(fontsUsed(design));
-  const renders = await Promise.all(
-    views.map(async (view) => {
-      const svg = designToSvg(design, { view, background: "#1f1f1f", fontCss });
-      const blob = await svgToPngBlob(svg, 1, "#1f1f1f");
-      return { view, src: await blobToDataUrl(blob) };
-    }),
-  );
-
-  // Image data stays out of the JSON design (the renders carry the pixels).
-  const lean: DesignState = {
-    ...design,
-    elements: design.elements.map((el) =>
-      el.type === "image" ? { ...el, src: "", originalSrc: undefined } : el,
-    ),
-  };
+  const renders = await renderDesignViews(design);
+  const lean = leanDesign(design);
 
   const res = await fetch("/api/review", {
     method: "POST",
@@ -139,13 +118,4 @@ async function reviewWithVision(
     reply: typeof data.reply === "string" ? data.reply : "",
     actions: valid.filter((a) => ALLOWED.has(a.type)),
   };
-}
-
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
 }
