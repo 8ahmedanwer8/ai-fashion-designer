@@ -6,6 +6,7 @@ import type {
   GenerateGraphicAction,
   LayoutPreset,
   SetFontAction,
+  SetTechniqueAction,
 } from "./actions";
 import { PRINT_AREA_IDS, type PrintAreaId } from "./printAreas";
 import { normalizePanel } from "./panels";
@@ -101,6 +102,20 @@ function validateOne(item: unknown, index: number): OneResult {
         ...(isNum(a.angle) ? { angle: a.angle as number } : {}),
         ...(isNum(a.by) ? { by: a.by as number } : {}),
       });
+    }
+
+    case "setTechnique": {
+      if (!isSelector(a.target))
+        return fail(index, "setTechnique needs a valid target.");
+      if (a.technique !== "print" && a.technique !== "embroidery")
+        return fail(index, "setTechnique needs technique 'print'|'embroidery'.");
+      const action: SetTechniqueAction = {
+        type,
+        target: a.target as string,
+        technique: a.technique,
+      };
+      if (isNum(a.maxThreads)) action.maxThreads = clamp(Math.round(a.maxThreads as number), 1, 12);
+      return ok(action);
     }
 
     case "setFont": {
@@ -254,6 +269,7 @@ function validateOne(item: unknown, index: number): OneResult {
           "generateGraphic is for print artwork, not a photo or mockup of a whole garment.",
         );
       const action: GenerateGraphicAction = { type, prompt: a.prompt };
+      if (a.technique === "embroidery" || a.technique === "print") action.technique = a.technique;
       if (isArea(a.area)) action.area = a.area;
       if (isView(a.view)) action.view = a.view as "front" | "back";
       if (isNum(a.x)) action.x = a.x as number;

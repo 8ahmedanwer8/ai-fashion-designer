@@ -3,6 +3,7 @@ import { CANVAS_HEIGHT, CANVAS_WIDTH } from "@/lib/store/designStore";
 import { colorsOf } from "@/lib/agent/panels";
 import { fontStack } from "@/lib/fonts/loaded";
 import { garmentMarkup } from "./garmentSvg";
+import { embroideryFilterMarkup } from "./embroideryFilter";
 
 /** XML-escape text content for safe SVG embedding. */
 function escapeXml(str: string): string {
@@ -15,8 +16,13 @@ function escapeXml(str: string): string {
 }
 
 /** Element markup, rotated around its box center like the canvas. */
+const EXPORT_EMBROIDERY_FILTER = "export-embroidery";
+
 function renderElement(el: DesignElement): string {
-  const markup = renderElementBody(el);
+  let markup = renderElementBody(el);
+  if (el.technique === "embroidery") {
+    markup = `<g filter="url(#${EXPORT_EMBROIDERY_FILTER})">${markup}</g>`;
+  }
   if (!el.rotation) return markup;
   const cx = el.x + el.width / 2;
   const cy = el.y + el.height / 2;
@@ -85,7 +91,11 @@ export function designToSvg(
     : "";
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS_WIDTH}" height="${CANVAS_HEIGHT}" viewBox="0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}">
-  ${fontCss ? `<defs><style>${fontCss}</style></defs>` : ""}
+  <defs>${fontCss ? `<style>${fontCss}</style>` : ""}${
+    design.elements.some((el) => el.view === view && el.technique === "embroidery")
+      ? embroideryFilterMarkup(EXPORT_EMBROIDERY_FILTER)
+      : ""
+  }</defs>
   ${bg}
   ${garmentMarkup(design.garment, view, colorsOf(design), "export-garment")}
   <g>

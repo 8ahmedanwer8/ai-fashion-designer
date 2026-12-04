@@ -10,6 +10,7 @@ import { buildImagePrompt } from "./image/imagePrompt";
 import { findArea } from "./printAreas";
 import { useDesignStore } from "@/lib/store/designStore";
 import { removeBackground } from "@/lib/image/removeBackground";
+import { toThreadPalette } from "@/lib/image/threadPalette";
 
 /**
  * Runtime wiring for the AI assistant.
@@ -137,6 +138,7 @@ export async function runGeneration(
     garment: design.garment,
     fabricColor: design.garmentColor,
     placement: area ? area.label.toLowerCase() : `${view} center`,
+    technique: action.technique,
   });
 
   try {
@@ -152,7 +154,17 @@ export async function runGeneration(
       return null;
     });
 
-    placeGeneratedImage(cut?.src ?? result.src, result.label, {
+    // Embroidery: reduce to flat thread colors before placing.
+    const cutSrc = cut?.src ?? result.src;
+    const threaded =
+      action.technique === "embroidery"
+        ? await toThreadPalette(cutSrc).catch((err) => {
+            console.warn("Thread conversion failed; placing as print.", err);
+            return null;
+          })
+        : null;
+
+    placeGeneratedImage(threaded?.src ?? cutSrc, result.label, {
       view: action.view,
       x: action.x,
       y: action.y,
@@ -160,11 +172,16 @@ export async function runGeneration(
       ...(action.area ? { area: action.area } : {}),
       ...(cut ? { aspect: cut.width / cut.height } : {}),
       ...(cut?.removed ? { originalSrc: result.src } : {}),
+      ...(threaded
+        ? { technique: "embroidery" as const, threads: threaded.threads, printSrc: cutSrc }
+        : {}),
     });
 
     return {
       ok: true,
-      summary: `Generated & placed "${result.label}"${cut?.removed ? " (background removed)" : ""}`,
+      summary:
+        `Generated & placed "${result.label}"${cut?.removed ? " (background removed)" : ""}` +
+        (threaded ? `, embroidered in ${threaded.threads.length} threads` : ""),
       imagePrompt,
     };
   } catch (err) {

@@ -13,6 +13,8 @@ export interface PrintContext {
   fabricColor: string;
   /** Human placement, e.g. "back center". */
   placement?: string;
+  /** Embroidered art needs flat colors and bold shapes. */
+  technique?: "print" | "embroidery";
 }
 
 export function buildImagePrompt(userRequest: string, ctx?: PrintContext): string {
@@ -43,9 +45,15 @@ export function buildImagePrompt(userRequest: string, ctx?: PrintContext): strin
   const fabric = `${describeColor(ctx.fabricColor)} (${ctx.fabricColor})`;
   const garment = ctx.garment === "tshirt" ? "t-shirt" : "hoodie";
   const key = dark ? "pure black (#000000)" : "pure white (#FFFFFF)";
+  const method =
+    ctx.technique === "embroidery"
+      ? `designed to be EMBROIDERED: flat solid color areas only, at most 6 thread colors, bold simple shapes with thick ` +
+        `outlines, no gradients, no shading, no photographic detail, no thin lines, no small text; ` +
+        `colors chosen to stand out on that fabric. `
+      : `bold, clean, high-contrast colors chosen to stand out on that fabric, crisp edges suitable for screen printing. `;
   return (
-    `${p}. Apparel print artwork for the ${ctx.placement ?? "front"} of a ${fabric} ${garment}: ` +
-    `bold, clean, high-contrast colors chosen to stand out on that fabric, crisp edges suitable for screen printing. ` +
+    `${p}. Apparel ${ctx.technique === "embroidery" ? "embroidery" : "print"} artwork for the ${ctx.placement ?? "front"} of a ${fabric} ${garment}: ` +
+    method +
     `One isolated graphic, centered, filling most of the frame, on a perfectly flat solid ${key} background: ` +
     `no scene, no texture, no gradient, no shadow, no frame, no border, no garment mockup, ` +
     `and no square or rectangular panel behind the subject; the subject's own silhouette is the edge of the print.`

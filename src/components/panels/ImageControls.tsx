@@ -6,6 +6,7 @@ import type { ImageElement } from "@/lib/types";
 import { useDesignStore } from "@/lib/store/designStore";
 import { removeBackground } from "@/lib/image/removeBackground";
 import { RotationControl } from "./RotationControl";
+import { TechniqueControl } from "./TechniqueControl";
 
 /**
  * Panel for the selected image: rotation, and background removal / restore.
@@ -45,6 +46,10 @@ export function ImageControls({ el }: { el: ImageElement }) {
       updateElement(el.id, {
         src: el.originalSrc!,
         originalSrc: undefined,
+        // Back to the untouched original: embroidery conversion goes too.
+        printSrc: undefined,
+        technique: "print",
+        threads: undefined,
         ...fitBox(el, img.width / img.height || 1),
       });
     img.src = el.originalSrc;
@@ -73,6 +78,7 @@ export function ImageControls({ el }: { el: ImageElement }) {
         </button>
       )}
       {note && <span className="text-[11px] text-muted-foreground">{note}</span>}
+      <TechniqueControl el={el} />
       <RotationControl id={el.id} rotation={el.rotation ?? 0} />
     </div>
   );

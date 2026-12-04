@@ -7,6 +7,7 @@ import { FONTS, getFont } from "@/lib/fonts/registry";
 import { fontStack } from "@/lib/fonts/loaded";
 import { cn } from "@/lib/utils";
 import { RotationControl } from "./RotationControl";
+import { TechniqueControl } from "./TechniqueControl";
 
 /**
  * Style panel for the selected text layer: content, font, weight, color.
@@ -93,6 +94,7 @@ export function TextControls() {
         </label>
       </div>
 
+      <TechniqueControl el={el} />
       <RotationControl id={el.id} rotation={el.rotation ?? 0} />
     </div>
   );

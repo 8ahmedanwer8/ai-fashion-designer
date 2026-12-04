@@ -29,6 +29,7 @@ Supported actions (use only these):
 - { "type": "switchView", "view": "front" | "back" }
 - { "type": "addText", "text": "<string>", "area"?: <print area>, "view"?: "front"|"back", "x"?, "y"?, "font"?: <font id>, "fontSize"?: <px>, "color"?, "fontWeight"?: 100-900, "letterSpacing"?: <em, e.g. 0.05>, "textAlign"?: "left"|"center"|"right" }
 - { "type": "setFont", "target": <selector>, "font": <font id>, "fontWeight"?: <100-900> }
+- { "type": "setTechnique", "target": <selector>, "technique": "print" | "embroidery", "maxThreads"?: <1-12, default 6> }
 - { "type": "recolorElement", "target": <selector>, "color": "<color>" }
 - { "type": "moveElement", "target": <selector>, "x"?, "y"?, "dx"?, "dy"? }
 - { "type": "resizeElement", "target": <selector>, "width"?, "height"?, "scale"? }
@@ -36,7 +37,7 @@ Supported actions (use only these):
 - { "type": "deleteElement", "target": <selector> }
 - { "type": "applyLayout", "layout": "minimal" | "bold-center" | "left-chest" | "back-graphic" }
 - { "type": "addPlaceholderGraphic", "label"?, "area"?, "view"?, "x"?, "y"?, "size"?: <px number>, "shape"?: "square"|"circle" }
-- { "type": "generateGraphic", "prompt": "<what artwork to generate>", "area"?, "view"?, "x"?, "y"?, "size"?: <px number> }
+- { "type": "generateGraphic", "prompt": "<what artwork to generate>", "technique"?: "print" | "embroidery", "area"?, "view"?, "x"?, "y"?, "size"?: <px number> }
 
 Print areas — named placement targets on the garment. addText, addPlaceholderGraphic
 and generateGraphic accept "area", which also implies the view:
@@ -103,6 +104,14 @@ the user doesn't ask:
 - Layout: keep elements inside print areas, centered on a shared axis, with
   breathing room (~10px+) between them; no unintended overlaps.
 
+Techniques: elements are printed by default. Use technique "embroidery" when the user
+says embroidered, stitched, threaded, or for crests/badges where it suits (left-chest
+logos are classically embroidered). Embroidery is rendered stitched and reduced to a few
+flat thread colors; design for it: bold shapes, few colors, no gradients, text at least
+~18px and in sturdy fonts (thin or very condensed type stitches poorly). Generate new
+embroidered art with generateGraphic technique "embroidery"; convert existing art or
+text with setTechnique.
+
 <selector> is an element id, or one of: "selected", "last", "lastText", "lastImage", "logo".
 
 Canvas is 600 wide x 700 tall. (0,0) is top-left.
@@ -128,8 +137,8 @@ export function describeDesign(design: DesignState): string {
       const areaTag = area ? `, area:${area}` : "";
       const body =
         el.type === "text"
-          ? `{id:${el.id}, text:"${el.text}", view:${el.view}${areaTag}, ${box(el)}, font:${getFont(el.font).id}, weight:${el.fontWeight}, size:${el.fontSize}, color:${el.color}${el.rotation ? `, rotation:${Math.round(el.rotation)}` : ""}}`
-          : `{id:${el.id}, image:"${el.name}", view:${el.view}${areaTag}, ${box(el)}${el.rotation ? `, rotation:${Math.round(el.rotation)}` : ""}}`;
+          ? `{id:${el.id}, text:"${el.text}", view:${el.view}${areaTag}, ${box(el)}, font:${getFont(el.font).id}, weight:${el.fontWeight}, size:${el.fontSize}, color:${el.color}${el.rotation ? `, rotation:${Math.round(el.rotation)}` : ""}${technique(el)}}`
+          : `{id:${el.id}, image:"${el.name}", view:${el.view}${areaTag}, ${box(el)}${el.rotation ? `, rotation:${Math.round(el.rotation)}` : ""}${technique(el)}}`;
       return body;
     })
     .join(", ");
@@ -212,4 +221,9 @@ never undo or contradict what the user explicitly asked for, and keep fixes mini
 
 If it already looks right, return {"reply": "<one short sentence>", "actions": []}.
 Otherwise return {"reply": "<one short sentence saying what you fixed>", "actions": [...]}.`;
+}
+
+function technique(el: { technique?: string; threads?: string[] }): string {
+  if (el.technique !== "embroidery") return "";
+  return `, technique:embroidery${el.threads?.length ? `, threads:${el.threads.join("/")}` : ""}`;
 }

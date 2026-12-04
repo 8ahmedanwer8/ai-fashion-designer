@@ -8,6 +8,10 @@ import {
   useDesignStore,
 } from "@/lib/store/designStore";
 import { GarmentMockup } from "./GarmentMockup";
+import {
+  CANVAS_EMBROIDERY_FILTER,
+  embroideryFilterMarkup,
+} from "@/lib/export/embroideryFilter";
 import { FONTS } from "@/lib/fonts/registry";
 import { warmFonts } from "@/lib/fonts/metrics";
 import { CanvasElement } from "./CanvasElement";
@@ -150,6 +154,11 @@ export function DesignCanvas() {
         {showPrintAreas && (
           <PrintAreaOverlay garment={design.garment} view={design.view} />
         )}
+
+        {/* Shared stitched-look filter for embroidered elements. */}
+        <svg width="0" height="0" className="absolute" aria-hidden
+          dangerouslySetInnerHTML={{ __html: `<defs>${embroideryFilterMarkup(CANVAS_EMBROIDERY_FILTER)}</defs>` }}
+        />
 
         {visibleElements.map((el) => (
           <CanvasElement key={el.id} element={el} scale={scale} />

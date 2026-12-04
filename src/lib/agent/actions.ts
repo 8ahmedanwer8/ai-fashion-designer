@@ -1,4 +1,4 @@
-import type { FontId, GarmentType, GarmentView, PanelColors, PanelId } from "@/lib/types";
+import type { FontId, GarmentType, GarmentView, PanelColors, PanelId, Technique } from "@/lib/types";
 import type { PrintAreaId } from "./printAreas";
 
 /**
@@ -19,6 +19,7 @@ export type DesignActionType =
   | "addText"
   | "recolorElement"
   | "setFont"
+  | "setTechnique"
   | "moveElement"
   | "resizeElement"
   | "rotateElement"
@@ -109,6 +110,17 @@ export interface AddTextAction {
   textAlign?: "left" | "center" | "right";
 }
 
+/**
+ * Switch how an element is applied: "embroidery" reduces art to at most
+ * `maxThreads` flat thread colors and renders it stitched; "print" reverts.
+ */
+export interface SetTechniqueAction {
+  type: "setTechnique";
+  target: ElementSelector;
+  technique: Technique;
+  maxThreads?: number;
+}
+
 /** Change a text element's font (and optionally weight); the box is re-fit. */
 export interface SetFontAction {
   type: "setFont";
@@ -186,6 +198,8 @@ export interface GenerateGraphicAction {
   type: "generateGraphic";
   /** The user's description of the artwork to generate. */
   prompt: string;
+  /** "embroidery" designs the art for stitching and converts it to threads. */
+  technique?: Technique;
   /** Named placement target — preferred over raw x/y. Implies the view. */
   area?: PrintAreaId;
   view?: GarmentView;
@@ -205,6 +219,7 @@ export type DesignAction =
   | AddTextAction
   | RecolorElementAction
   | SetFontAction
+  | SetTechniqueAction
   | MoveElementAction
   | ResizeElementAction
   | RotateElementAction
@@ -233,6 +248,7 @@ export const ACTION_TYPES: DesignActionType[] = [
   "addText",
   "recolorElement",
   "setFont",
+  "setTechnique",
   "moveElement",
   "resizeElement",
   "rotateElement",

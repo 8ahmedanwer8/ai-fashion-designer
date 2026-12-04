@@ -31,7 +31,14 @@ interface BaseElement {
   zIndex: number;
   /** Clockwise rotation in degrees around the box center (default 0). */
   rotation?: number;
+  /** How it's applied to the fabric (default "print"). */
+  technique?: Technique;
+  /** Embroidery thread colors (hex), for the design sheet / production. */
+  threads?: string[];
 }
+
+/** Decoration method. Embroidery renders stitched and uses few thread colors. */
+export type Technique = "print" | "embroidery";
 
 /** Fonts in the library (see lib/fonts/registry.ts). */
 export type FontId =
@@ -67,6 +74,8 @@ export interface ImageElement extends BaseElement {
   name: string;
   /** The image before background removal, so it can be restored. */
   originalSrc?: string;
+  /** The image before conversion to embroidery threads, so it can revert. */
+  printSrc?: string;
 }
 
 export type DesignElement = TextElement | ImageElement;

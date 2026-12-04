@@ -16,6 +16,8 @@ import type {
 import { resolveColor } from "./colors";
 import { getPanels, hasPanel } from "./panels";
 import { fitTextBox } from "@/lib/fonts/metrics";
+import { toThreadPalette } from "@/lib/image/threadPalette";
+import { trackJob } from "./jobs";
 import { DEFAULT_FONT, getFont, snapWeight } from "@/lib/fonts/registry";
 import { makePlaceholderGraphic } from "./placeholderGraphic";
 import {
@@ -168,6 +170,12 @@ function applyOne(action: DesignAction): string | null {
       const color = resolveColor(action.color);
       store.updateElement(el.id, { color });
       return `Recolored ${describe(el)} ${color}`;
+    }
+
+    case "setTechnique": {
+      const el = resolveElement(design, action.target);
+      if (!el) return `Could not find element (${action.target})`;
+      return applyTechnique(el, action.technique, action.maxThreads);
     }
 
     case "setFont": {
@@ -404,6 +412,10 @@ export function placeGeneratedImage(
     aspect?: number;
     /** Pre-cut-out image, kept so the background can be restored. */
     originalSrc?: string;
+    technique?: "print" | "embroidery";
+    threads?: string[];
+    /** Pre-thread-conversion art (embroidery), kept so it can revert to print. */
+    printSrc?: string;
   } = {},
 ): string {
   const store = useDesignStore.getState();
@@ -435,6 +447,9 @@ export function placeGeneratedImage(
     view,
     ...box,
     ...(opts.originalSrc ? { originalSrc: opts.originalSrc } : {}),
+    ...(opts.technique ? { technique: opts.technique } : {}),
+    ...(opts.threads ? { threads: opts.threads } : {}),
+    ...(opts.printSrc ? { printSrc: opts.printSrc } : {}),
   });
 
   // Artwork goes behind type: any text it lands on is raised above it, so a
@@ -448,6 +463,42 @@ export function placeGeneratedImage(
   }
   useDesignStore.getState().selectElement(id);
   return id;
+}
+
+/**
+ * Print <-> embroidery. Text: its thread is simply its color. Images: the
+ * stitched look applies at once; the art is converted to flat thread colors
+ * in a tracked background job, keeping the original so "print" can restore it.
+ */
+export function applyTechnique(
+  el: DesignElement,
+  technique: "print" | "embroidery",
+  maxThreads = 6,
+): string {
+  const store = useDesignStore.getState();
+  if (technique === "print") {
+    store.updateElement(el.id, {
+      technique: "print",
+      threads: undefined,
+      ...(el.type === "image" && el.printSrc ? { src: el.printSrc, printSrc: undefined } : {}),
+    });
+    return `Switched ${describe(el)} to print`;
+  }
+  if (el.type === "text") {
+    store.updateElement(el.id, { technique: "embroidery", threads: [el.color] });
+    return `Embroidered ${describe(el)} (1 thread)`;
+  }
+  store.updateElement(el.id, { technique: "embroidery" });
+  const base = el.printSrc ?? el.src;
+  trackJob(
+    toThreadPalette(base, maxThreads).then(({ src, threads }) => {
+      // The element may have been deleted or reverted meanwhile.
+      const now = useDesignStore.getState().design.elements.find((e) => e.id === el.id);
+      if (now?.technique !== "embroidery") return;
+      useDesignStore.getState().updateElement(el.id, { src, printSrc: base, threads });
+    }),
+  ).catch((err) => console.warn("Thread conversion failed", err));
+  return `Embroidering ${describe(el)} (up to ${maxThreads} threads)`;
 }
 
 // --- selector resolution ---

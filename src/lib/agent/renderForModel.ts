@@ -41,7 +41,7 @@ export function leanDesign(design: DesignState): DesignState {
   return {
     ...design,
     elements: design.elements.map((el) =>
-      el.type === "image" ? { ...el, src: "", originalSrc: undefined } : el,
+      el.type === "image" ? { ...el, src: "", originalSrc: undefined, printSrc: undefined } : el,
     ),
   };
 }

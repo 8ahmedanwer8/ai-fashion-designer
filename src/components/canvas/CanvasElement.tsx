@@ -4,6 +4,7 @@ import { useRef } from "react";
 
 import type { DesignElement } from "@/lib/types";
 import { fontStack } from "@/lib/fonts/loaded";
+import { CANVAS_EMBROIDERY_FILTER } from "@/lib/export/embroideryFilter";
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
@@ -37,6 +38,8 @@ export function CanvasElement({ element, scale }: CanvasElementProps) {
   const updateElement = useDesignStore((s) => s.updateElement);
 
   const isSelected = selectedElementId === element.id;
+  const stitched =
+    element.technique === "embroidery" ? `url(#${CANVAS_EMBROIDERY_FILTER})` : undefined;
   const dragState = useRef<null | {
     mode: "move" | "resize";
     startX: number;
@@ -133,6 +136,7 @@ export function CanvasElement({ element, scale }: CanvasElementProps) {
         <span
           style={{
             fontFamily: fontStack(element.font),
+            filter: stitched,
             fontSize: element.fontSize,
             color: element.color,
             fontWeight: element.fontWeight,
@@ -151,6 +155,7 @@ export function CanvasElement({ element, scale }: CanvasElementProps) {
           alt={element.name}
           draggable={false}
           className="pointer-events-none h-full w-full select-none object-contain"
+          style={{ filter: stitched }}
         />
       )}
 

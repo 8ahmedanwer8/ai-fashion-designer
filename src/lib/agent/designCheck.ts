@@ -10,7 +10,14 @@ import { getPrintAreas, rectsIntersect, type Rect } from "./printAreas";
 
 export interface DesignIssue {
   /** Stable kind, for tests and UI. */
-  kind: "contrast" | "text-over-art" | "off-print" | "tiny-text" | "overlap";
+  kind:
+    | "contrast"
+    | "text-over-art"
+    | "off-print"
+    | "tiny-text"
+    | "overlap"
+    | "embroidery-threads"
+    | "embroidery-detail";
   elementId: string;
   message: string;
   /** A safe tool call that resolves it, when there is one. */
@@ -58,6 +65,30 @@ export function checkDesign(design: DesignState): DesignIssue[] {
           kind: "tiny-text",
           elementId: el.id,
           message: `Text ${label} is ${el.fontSize}px, too small to print cleanly.`,
+        });
+      }
+    }
+
+    // Embroidery production limits.
+    if (el.technique === "embroidery") {
+      if ((el.threads?.length ?? 0) > 12) {
+        issues.push({
+          kind: "embroidery-threads",
+          elementId: el.id,
+          message: `${capitalize(label)} needs ${el.threads!.length} thread colors; embroidery is practical up to ~12.`,
+        });
+      }
+      if (el.type === "text" && el.fontSize < 18) {
+        issues.push({
+          kind: "embroidery-detail",
+          elementId: el.id,
+          message: `Embroidered text ${label} is ${el.fontSize}px; under ~18px the letters won't stitch cleanly.`,
+        });
+      } else if (el.type === "image" && Math.min(el.width, el.height) < 45) {
+        issues.push({
+          kind: "embroidery-detail",
+          elementId: el.id,
+          message: `Embroidered ${label} is very small; fine detail is lost in stitching below ~45px.`,
         });
       }
     }

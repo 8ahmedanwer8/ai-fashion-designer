@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { asOneUndoStep, useDesignStore } from "@/lib/store/designStore";
 import { getAgentProviderId, runAgentTurn, runGeneration } from "@/lib/agent/runtime";
 import { runSelfCheck } from "@/lib/agent/review";
+import { settleJobs } from "@/lib/agent/jobs";
 import type { DesignAction } from "@/lib/agent/actions";
 import type { ChatTurn } from "@/lib/agent/providers/types";
 
@@ -106,6 +107,8 @@ async function runTurn(trimmed: string): Promise<void> {
   }));
 
   if (hasGeneration) await runGenerations(assistantId, result);
+  // e.g. embroidery thread conversion: must land before the self-check looks.
+  await settleJobs();
   await maybeSelfCheck(trimmed, designBefore, result.actions);
 }
 

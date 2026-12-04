@@ -9,22 +9,34 @@ function elementRow(el: DesignElement): string {
   const common = `${el.view} · x:${Math.round(el.x)} y:${Math.round(el.y)} · ${Math.round(
     el.width,
   )}×${Math.round(el.height)}`;
+  const embroidered = el.technique === "embroidery";
+  const method = embroidered ? `<span class="badge alt">EMBROIDERY</span>` : "";
   if (el.type === "text") {
     return `<tr>
-      <td><span class="badge">TEXT</span></td>
+      <td><span class="badge">TEXT</span>${method}</td>
       <td>"${escapeHtml(el.text)}"</td>
       <td>${escapeHtml(getFont(el.font).label)} · ${el.fontSize}px · w${el.fontWeight}</td>
-      <td><span class="swatch" style="background:${el.color}"></span>${el.color}</td>
+      <td>${embroidered ? threadList(el.threads ?? [el.color]) : `<span class="swatch" style="background:${safeColor(el.color)}"></span>${escapeHtml(el.color)}`}</td>
       <td class="mono">${common}</td>
     </tr>`;
   }
   return `<tr>
-    <td><span class="badge">IMAGE</span></td>
+    <td><span class="badge">IMAGE</span>${method}</td>
     <td>${escapeHtml(el.name)}</td>
-    <td>—</td>
-    <td>—</td>
+    <td>${embroidered ? "Satin/fill stitch" : "Print"}</td>
+    <td>${embroidered && el.threads?.length ? threadList(el.threads) : "—"}</td>
     <td class="mono">${common}</td>
   </tr>`;
+}
+
+/** Thread colors as swatches + hex, with a count (what a digitizer needs). */
+function threadList(threads: string[]): string {
+  return (
+    `<span class="mono">${threads.length} thread${threads.length === 1 ? "" : "s"}:</span> ` +
+    threads
+      .map((c) => `<span class="swatch" style="background:${safeColor(c)}"></span>${escapeHtml(c)}`)
+      .join(" ")
+  );
 }
 
 function escapeHtml(str: string): string {
@@ -83,6 +95,7 @@ export function buildDesignSheetHtml(design: DesignState, fontCss = ""): string 
   td { padding:8px; border-bottom:1px solid #f0f0f0; vertical-align:middle; }
   .mono { font-family: ui-monospace, monospace; font-size:11px; color:#666; }
   .badge { display:inline-block; font-size:9px; font-weight:700; letter-spacing:0.05em; padding:2px 6px; border-radius:4px; background:#111; color:#fff; }
+  .badge.alt { background:#7c3aed; margin-left:4px; }
   .empty { text-align:center; color:#999; padding:24px; }
   @media print { body { padding: 0; } .no-print { display:none; } }
   .no-print { position:fixed; top:16px; right:16px; }

@@ -124,6 +124,19 @@ export class MockProvider implements AgentProvider {
     const moveIntent = detectMove(msg, implicitTarget);
     if (moveIntent) actions.push(moveIntent);
 
+    // --- Technique: "embroider the logo", "make it printed again" ---
+    if (/\b(embroider(ed|y)?|stitch(ed)?)\b/.test(msg)) {
+      const addIdx = actions.findIndex((a) => a.type === "addText");
+      if (addIdx >= 0) {
+        // Text added in this request: embroider it afterwards.
+        actions.push({ type: "setTechnique", target: "lastText", technique: "embroidery" });
+      } else {
+        actions.push({ type: "setTechnique", target: implicitTarget, technique: "embroidery" });
+      }
+    } else if (/\b(screen ?print(ed)?|printed|as a print)\b/.test(msg)) {
+      actions.push({ type: "setTechnique", target: implicitTarget, technique: "print" });
+    }
+
     // --- Rotate / tilt / straighten ---
     if (/\b(straighten|level|upright)\b/.test(msg)) {
       actions.push({ type: "rotateElement", target: implicitTarget, angle: 0 });
@@ -473,6 +486,10 @@ function describeAction(a: DesignAction): string {
       return `recolored the ${humanTarget(a.target)} ${a.color}`;
     case "setFont":
       return `set the ${humanTarget(a.target)} in ${getFont(a.font).label}`;
+    case "setTechnique":
+      return a.technique === "embroidery"
+        ? `embroidered the ${humanTarget(a.target)}`
+        : `switched the ${humanTarget(a.target)} to print`;
     case "moveElement":
       return `moved the ${humanTarget(a.target)}`;
     case "resizeElement":

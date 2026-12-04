@@ -118,6 +118,10 @@ function validateElement(value: unknown, index: number): DesignElement {
     height: num("height", 100),
     zIndex: num("zIndex", index + 1),
     ...(typeof el.rotation === "number" && el.rotation ? { rotation: el.rotation as number } : {}),
+    ...(el.technique === "embroidery" ? { technique: "embroidery" as const } : {}),
+    ...(Array.isArray(el.threads)
+      ? { threads: (el.threads as unknown[]).filter((t): t is string => typeof t === "string").slice(0, 24) }
+      : {}),
   };
 
   if (el.type === "image") {
@@ -130,6 +134,7 @@ function validateElement(value: unknown, index: number): DesignElement {
       src: el.src,
       name: str("name", "Imported image"),
       ...(typeof el.originalSrc === "string" ? { originalSrc: el.originalSrc } : {}),
+      ...(typeof el.printSrc === "string" ? { printSrc: el.printSrc } : {}),
     };
   }
 
