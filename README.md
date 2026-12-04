@@ -67,6 +67,16 @@ Generated art used to land as an opaque square, like a sticker. Now the image mo
 
 <p align="center"><sub>The original is kept, so any image (uploads too) can have its background removed or restored from the image panel.</sub></p>
 
+## It sees the design
+
+Every chat turn carries a render of the garment (each side with content, real fonts and colors) next to an exact text description of every element. So the assistant knows what the artwork actually *looks like*, not just its name: it can describe it, pull colors from it for panels and type, and keep text off its focal point.
+
+![Asking it to describe the generated art, then to match the cuffs and text to it](docs/sees.gif)
+
+![It describes the art it sees, then designs around it](docs/sees.png)
+
+<p align="center"><sub>Image pixels stay out of the JSON it reads: names, boxes and colors come from the structured snapshot, what things look like comes from the render.</sub></p>
+
 ## Design sense + self-check
 
 The assistant works from a short apparel design brief (ink contrast, one focal point per side, print sizes, few ink colors, alignment), so it e.g. recolors white text when you make the hoodie white. After every AI turn that changes the design, a **self-check** renders the garment to an image and shows it to a vision model along with rule-based findings (contrast, collisions, off-print, tiny text). It can return small corrective tool calls, validated like everything else, and they're rolled back if they make the checks worse.
@@ -153,6 +163,7 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 | `src/lib/agent/prompt.ts` | System prompt describing tools + canvas to the model |
 | `src/lib/agent/validateActions.ts` | Validation gate before any mutation |
 | `src/lib/agent/designCheck.ts` | Rule-based design checks (contrast, collisions, off-print, tiny text) |
+| `src/lib/agent/renderForModel.ts` | Renders each garment side to PNG for the model (chat turns and self-check) |
 | `src/lib/agent/review.ts` + `src/app/api/review/` | Visual self-check: render → vision model → corrective tool calls |
 | `src/lib/agent/applyActions.ts` | The single mutation handler for AI edits |
 | `src/lib/agent/providers/` | Mock + remote LLM providers |
@@ -185,4 +196,5 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 - [x] Font library the AI can choose from
 - [x] Art that prints onto the fabric (background removal, garment-aware prompts, rotation)
 - [x] Design brief + visual self-check loop
+- [x] The assistant sees a render of the design on every turn
 - [ ] Deployment
