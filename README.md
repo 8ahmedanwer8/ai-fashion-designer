@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. It runs offline with a built-in mock AI by default; add an [OpenRouter](https://openrouter.ai) key to go live (see below). Try: *"make this a black hoodie with a small left chest logo"*, *"generate a chrome cyberpunk logo for the back"*, *"add bold text on the back that says CYBER XI"*, *"give me 3 colorways for this hoodie"*.
+Open http://localhost:3000. It runs offline with a built-in mock AI by default; add an [OpenRouter](https://openrouter.ai) key to go live (see below). Try: *"make this a black hoodie with a small left chest logo"*, *"design a forest green varsity jacket with cream raglan sleeves, snaps, and varsity double-stripe trim"*, *"make a boxy tan workwear chore shirt with a dark brown camp collar, dual flap pockets, and gold contrast stitching"*, *"generate a chrome cyberpunk logo for the back"*, *"give me 3 colorways for this garment"*.
 
 ## What it does
 
@@ -34,7 +34,7 @@ Open http://localhost:3000. It runs offline with a built-in mock AI by default; 
 
 - **Chat or click:** drag, resize, restyle, recolor, layer and delete by hand, or just ask. Both go through the same code path.
 - **Undo/redo** across manual and AI edits; a whole AI turn undoes in one step.
-- **T-shirt and hoodie mockups**, front and back, with every panel separately colorable.
+- **8 garment presets + parametric construction:** T-shirt, hoodie, crewneck, long sleeve, polo, jacket, workshirt, and tank — front and back — with editable fit, sleeves, collars, closures, pockets, yokes, topstitching, trims, and custom clipped cut-and-sew parts.
 - **One key to go live:** an OpenRouter key powers both chat and image generation, or plug in any OpenAI-compatible API. Without a key it runs on a built-in mock.
 
 ## Panels & colorways
@@ -46,6 +46,22 @@ The garment isn't one flat shape: it's a set of named panels (body, sleeves, cuf
 ![Three AI-made colorways of the same hoodie](docs/colorways.png)
 
 <p align="center"><sub><i>"Give me 3 colorways for this hoodie"</i>: one <code>createColorway</code> tool call each, with panel accents chosen so the white print stays readable.</sub></p>
+
+## Parametric garment construction & garment code
+
+Garments aren't locked to fixed silhouettes anymore. Every piece — including the classic T-shirt and hoodie — is built from a parametric construction engine: **fit** (`regular`, `boxy`, `cropped`, `oversized`, `athletic`), **sleeves & cut** (`none`, `short`, `three-quarter`, `long` × `set-in`, `raglan`, `dropped`), **collar** (`crew`, `vneck`, `mock`, `polo`, `camp`, `hood`), **closures** (`full-zip`, `half-zip`, `buttons`, `snaps`), **pockets** (`kangaroo`, `split-kangaroo`, `chest-left`, `chest-dual`, `chest-flap`, `welt`), **cut-and-sew yokes** (`horizontal`, `v-yoke`, `western`, `chest-band`, `split-vertical`), **topstitching** (`single`, `double`, `flatlock`, `piping`), and **rib/binding trim** (`single-stripe`, `varsity-double`, `contrast-binding`).
+
+When built-in parameters aren't enough, the assistant can author **custom garment code** (`addGarmentPart`) — validated SVG panels, pockets, trims, and contrast seams clipped cleanly to the torso, sleeves, or full garment silhouette. Active colorable panels and print areas update automatically as the construction changes, and the printable design sheet includes the full construction spec.
+
+![Four garments built from the parametric engine: Varsity Jacket, Workwear Chore Shirt, Motorsport Track Top with custom garment code, and Half-Zip V-Yoke Fleece](docs/construction.png)
+
+<p align="center"><sub>Four garments rendered directly from the parametric engine: built-in presets, cut-and-sew yokes, contrast topstitching, varsity trim, and clipped custom garment-code panels.</sub></p>
+
+**Sample prompts to try:**
+- *"Design a forest green varsity jacket with cream raglan sleeves, snap buttons, welt pockets, and varsity double-stripe trim."*
+- *"Make a boxy tan workwear chore shirt with a dark brown camp collar, dual flap pockets, horizontal yoke, and gold double-needle contrast stitching."*
+- *"Turn this into a black motorsport track jacket with a diagonal cream cut-and-sew chest block and red contrast stitching along the seam."*
+- *"Build an oversized slate half-zip fleece with a cream V-yoke, kangaroo pocket, and cyan flatlock stitching."*
 
 ## Fonts
 
@@ -123,7 +139,7 @@ Next.js 14 (App Router) · React 18 · TypeScript · Zustand (+ zundo for undo/r
 
 ### Agent design
 
-- **17 tools** the model can call: `addText`, `setFont`, `moveElement`, `resizeElement`, `rotateElement`, `recolorElement`, `deleteElement`, `setGarmentType`, `setGarmentColor`, `setPanelColor`, `createColorway`, `saveColorway`, `applyColorway`, `switchView`, `applyLayout`, `addPlaceholderGraphic`, `generateGraphic`.
+- **21 tools** the model can call: `setGarmentType`, `setConstruction`, `addGarmentPart`, `removeGarmentPart`, `addText`, `setFont`, `setTechnique`, `moveElement`, `resizeElement`, `rotateElement`, `recolorElement`, `deleteElement`, `setGarmentColor`, `setPanelColor`, `createColorway`, `saveColorway`, `applyColorway`, `switchView`, `applyLayout`, `addPlaceholderGraphic`, `generateGraphic`.
 - **Structured garment:** the model sees the garment's panels, their colors, the print-area rectangles and every element's box, so it edits the garment as data instead of guessing.
 - **Semantic selectors:** the model can target `"logo"`, `"lastText"` or `"selected"` instead of internal ids.
 - **Validation gate:** invalid actions are dropped and surfaced in chat before anything changes.
@@ -168,7 +184,8 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 | `src/lib/image/threadPalette.ts` + `src/lib/export/embroideryFilter.ts` | Embroidery: thread-color reduction and the shared stitched render |
 | `src/lib/image/removeBackground.ts` | Client-side cut-out: edge flood fill, soft edges, trim + downscale |
 | `src/lib/fonts/` | Font library (registry the AI picks from), next/font loading, real-font text fitting, export embedding |
-| `src/lib/export/garmentSvg.ts` | Panel geometry + the one garment renderer shared by canvas and exports |
+| `src/lib/garment/construction.ts` + `src/lib/garment/geometry.ts` | Parametric garment presets, construction schema, and silhouette/detail SVG geometry |
+| `src/lib/export/garmentSvg.ts` | Shared garment renderer (panels, yokes, stitching, trims, hardware, clipped custom parts) |
 | `src/lib/agent/prompt.ts` | System prompt describing tools + canvas to the model |
 | `src/lib/agent/validateActions.ts` | Validation gate before any mutation |
 | `src/lib/agent/designCheck.ts` | Rule-based design checks (contrast, collisions, off-print, tiny text) |
@@ -207,5 +224,5 @@ Restart the dev server after changing `NEXT_PUBLIC_*` vars. Keys are only read b
 - [x] Design brief + visual self-check loop
 - [x] The assistant sees a render of the design on every turn
 - [x] Embroidery as a technique (thread colors, stitched render, production checks)
-- [ ] Garment construction as parameters (pockets, yokes, stitching, trims)
+- [x] Garment construction as parameters (pockets, yokes, stitching, trims, custom garment code)
 - [ ] Deployment
