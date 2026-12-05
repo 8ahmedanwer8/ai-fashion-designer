@@ -2,8 +2,10 @@ import { create } from "zustand";
 import { temporal } from "zundo";
 
 import type {
+  CustomGarmentPart,
   DesignElement,
   DesignState,
+  GarmentConstruction,
   GarmentType,
   GarmentView,
   ImageElement,
@@ -11,6 +13,7 @@ import type {
   PanelId,
   TextElement,
 } from "@/lib/types";
+import { presetConstruction, resolveConstruction } from "@/lib/garment/construction";
 
 /**
  * Centerpoint helpers — the canvas is a fixed logical coordinate space.
@@ -32,6 +35,12 @@ interface DesignStore {
 
   // --- Garment-level actions ---
   setGarment: (garment: GarmentType) => void;
+  setConstruction: (patch: Partial<Omit<GarmentConstruction, "stitching" | "trim">> & {
+    stitching?: Partial<GarmentConstruction["stitching"]>;
+    trim?: Partial<GarmentConstruction["trim"]>;
+  }) => void;
+  addGarmentPart: (part: CustomGarmentPart) => void;
+  removeGarmentPart: (idOrAll: string) => void;
   setView: (view: GarmentView) => void;
   setGarmentColor: (color: string) => void;
   /** Color one panel; `null` (or setting "body") clears it back to the body color. */
@@ -113,7 +122,60 @@ export const useDesignStore = create<DesignStore>()(
       selectedElementId: null,
 
       setGarment: (garment) =>
-        set((s) => ({ design: { ...s.design, garment } })),
+        set((s) => ({
+          design: {
+            ...s.design,
+            garment,
+            construction: presetConstruction(garment),
+          },
+        })),
+
+      setConstruction: (patch) =>
+        set((s) => {
+          const cur = resolveConstruction(s.design);
+          const next: GarmentConstruction = {
+            ...cur,
+            ...patch,
+            stitching: patch.stitching ? { ...cur.stitching, ...patch.stitching } : cur.stitching,
+            trim: patch.trim ? { ...cur.trim, ...patch.trim } : cur.trim,
+            customParts: patch.customParts ?? cur.customParts ?? [],
+          };
+          return { design: { ...s.design, construction: next } };
+        }),
+
+      addGarmentPart: (part) =>
+        set((s) => {
+          const cur = resolveConstruction(s.design);
+          const existing = cur.customParts ?? [];
+          const replaced = existing.some((p) => p.id === part.id);
+          const customParts = replaced
+            ? existing.map((p) => (p.id === part.id ? part : p))
+            : [...existing, part];
+          return {
+            design: {
+              ...s.design,
+              construction: { ...cur, customParts },
+            },
+          };
+        }),
+
+      removeGarmentPart: (idOrAll) =>
+        set((s) => {
+          const cur = resolveConstruction(s.design);
+          const existing = cur.customParts ?? [];
+          const customParts =
+            idOrAll === "all"
+              ? []
+              : existing.filter(
+                  (p) => p.id !== idOrAll && p.name.toLowerCase() !== idOrAll.toLowerCase(),
+                );
+          return {
+            design: {
+              ...s.design,
+              construction: { ...cur, customParts },
+            },
+          };
+        }),
 
       setView: (view) =>
         set((s) => ({ design: { ...s.design, view }, selectedElementId: null })),

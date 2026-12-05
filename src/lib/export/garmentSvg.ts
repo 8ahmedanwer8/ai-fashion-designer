@@ -1,142 +1,174 @@
-import type { GarmentType, GarmentView, PanelId } from "@/lib/types";
+import type { GarmentConstruction, GarmentType, GarmentView } from "@/lib/types";
 import { panelColor, type GarmentColors } from "@/lib/agent/panels";
+import { isSafeSvgPath, resolveConstruction } from "@/lib/garment/construction";
+import { buildGarmentGeometry } from "@/lib/garment/geometry";
 
 /**
- * Single source of truth for garment geometry AND its SVG rendering.
+ * Single source of truth for garment SVG rendering.
  *
- * The garment is a stack of named panels (see lib/agent/panels.ts), each
- * filled with its own color. Both the on-screen mockup (GarmentMockup.tsx) and
- * the export pipeline (designToSvg.ts) render through `garmentMarkup`, so an
- * exported PNG always matches the canvas, colorways included.
- * Everything is expressed in the canvas's logical 600x700 coordinate space.
+ * Delegates all silhouette & detail geometry to `buildGarmentGeometry`, then
+ * renders panels, cut-and-sew yokes, topstitching, trim stripes, hardware, and
+ * clipped AI-authored custom garment parts. Shared by the live canvas
+ * (`GarmentMockup.tsx`) and exports (`designToSvg.ts`).
  */
 
-export interface PanelShape {
-  panel: PanelId;
-  d: string;
-  /** "stroke" panels (drawstrings) are lines colored by the panel color. */
-  kind: "fill" | "stroke";
-  /** Apply the soft fabric sheen on top (large fabric areas). */
-  sheen?: boolean;
-}
-
-export interface GarmentGeometry {
-  /** Panel shapes in paint order (back to front). */
-  panels: PanelShape[];
-  /** Seam lines drawn over everything, in the body's seam color. */
-  details: string[];
-}
-
-// --- t-shirt -------------------------------------------------------------
-
-const TSHIRT_TORSO =
-  "M180 150 L420 150 L440 280 L440 560 Q440 580 420 580 " +
-  "L180 580 Q160 580 160 560 L160 280 Z";
-const TSHIRT_SLEEVE_L = "M180 150 L120 175 L70 250 L110 300 L160 280 Z";
-const TSHIRT_SLEEVE_R = "M420 150 L480 175 L530 250 L490 300 L440 280 Z";
-const TSHIRT_COLLAR_FRONT = "M248 150 Q300 197 352 150 L338 150 Q300 181 262 150 Z";
-const TSHIRT_COLLAR_BACK = "M248 150 Q300 174 352 150 L338 150 Q300 164 262 150 Z";
-
-// --- hoodie --------------------------------------------------------------
-
-// Long raglan-ish sleeves down to ribbed cuffs, so the hoodie reads as a
-// hoodie rather than a t-shirt with a hood.
-const HOODIE_TORSO =
-  "M175 200 L425 200 L435 340 L435 590 Q435 612 412 612 " +
-  "L188 612 Q165 612 165 590 L165 340 Z";
-const HOODIE_SLEEVE_L =
-  "M175 200 L112 222 Q78 300 62 400 L48 548 L106 556 L128 420 L165 340 Z";
-const HOODIE_SLEEVE_R =
-  "M425 200 L488 222 Q522 300 538 400 L552 548 L494 556 L472 420 L435 340 Z";
-const HOODIE_CUFF_L = "M49.7 530 L108.9 538 L106 556 L48 548 Z";
-const HOODIE_CUFF_R = "M550.3 530 L491.1 538 L494 556 L552 548 Z";
-const HOODIE_HOOD =
-  "M205 205 Q300 120 395 205 Q360 245 300 248 Q240 245 205 205 Z";
-const HOODIE_WAISTBAND =
-  "M171 586 L429 586 Q435 586 435 592 L435 606 Q435 612 429 612 " +
-  "L171 612 Q165 612 165 606 L165 592 Q165 586 171 586 Z";
-const HOODIE_POCKET = "M230 470 L370 470 L350 545 L250 545 Z";
-const HOODIE_DRAWSTRINGS = "M278 235 L278 300 M322 235 L322 300";
-
-export function getGarmentGeometry(
-  garment: GarmentType,
-  view: GarmentView,
-): GarmentGeometry {
-  if (garment === "tshirt") {
-    return {
-      panels: [
-        { panel: "sleeves", d: TSHIRT_SLEEVE_L, kind: "fill", sheen: true },
-        { panel: "sleeves", d: TSHIRT_SLEEVE_R, kind: "fill", sheen: true },
-        { panel: "body", d: TSHIRT_TORSO, kind: "fill", sheen: true },
-        {
-          panel: "collar",
-          d: view === "front" ? TSHIRT_COLLAR_FRONT : TSHIRT_COLLAR_BACK,
-          kind: "fill",
-        },
-      ],
-      details: [],
-    };
-  }
-
-  const panels: PanelShape[] = [
-    // Hood sits behind the body; only its crown shows above the shoulders.
-    { panel: "hood", d: HOODIE_HOOD, kind: "fill" },
-    { panel: "sleeves", d: HOODIE_SLEEVE_L, kind: "fill", sheen: true },
-    { panel: "sleeves", d: HOODIE_SLEEVE_R, kind: "fill", sheen: true },
-    { panel: "cuffs", d: HOODIE_CUFF_L, kind: "fill" },
-    { panel: "cuffs", d: HOODIE_CUFF_R, kind: "fill" },
-    { panel: "body", d: HOODIE_TORSO, kind: "fill", sheen: true },
-    { panel: "waistband", d: HOODIE_WAISTBAND, kind: "fill" },
-  ];
-  if (view === "front") {
-    panels.push(
-      { panel: "pocket", d: HOODIE_POCKET, kind: "fill" },
-      { panel: "drawstrings", d: HOODIE_DRAWSTRINGS, kind: "stroke" },
-    );
-  }
-  return {
-    panels,
-    // Back view: the hood's lower edge drapes over the shoulders.
-    details: view === "back" ? ["M205 205 Q300 150 395 205"] : [],
-  };
-}
-
-/**
- * Render the garment as SVG markup (defs + one group), for embedding inside an
- * <svg> of the canvas's 600x700 viewBox. `idPrefix` keeps filter/gradient ids
- * unique if several garments share a document.
- */
 export function garmentMarkup(
   garment: GarmentType,
   view: GarmentView,
   colors: GarmentColors,
   idPrefix = "g",
+  construction?: GarmentConstruction,
 ): string {
-  const geo = getGarmentGeometry(garment, view);
+  const c = resolveConstruction({ garment, construction });
+  const geo = buildGarmentGeometry(c, view);
   const body = safeColor(colors.garmentColor);
   const bodySeam = seamColor(body);
   const shadow = isDarkColor(body) ? "rgba(0,0,0,0.45)" : "rgba(0,0,0,0.12)";
   const shadowId = `${idPrefix}-shadow`;
   const sheenId = `${idPrefix}-sheen`;
+  const torsoClipId = `${idPrefix}-clip-torso`;
+  const sleevesClipId = `${idPrefix}-clip-sleeves`;
+  const garmentClipId = `${idPrefix}-clip-garment`;
 
-  const shapes = geo.panels
+  const clipAttr = (clipTo?: "torso" | "sleeves" | "garment" | "none") => {
+    if (clipTo === "torso") return ` clip-path="url(#${torsoClipId})"`;
+    if (clipTo === "sleeves") return ` clip-path="url(#${sleevesClipId})"`;
+    if (clipTo === "garment") return ` clip-path="url(#${garmentClipId})"`;
+    return "";
+  };
+
+  // 1. Built-in structural panels (body, sleeves, cuffs, hood, yoke, waistband, pocket, placket, collar, drawstrings)
+  const panelMarkup = geo.panels
     .map((shape) => {
       const color = panelColor(colors, shape.panel);
+      const clip = clipAttr(shape.clipTo);
       if (shape.kind === "stroke") {
         const stroke = color ? safeColor(color) : bodySeam;
-        return `<path data-panel="${shape.panel}" d="${shape.d}" fill="none" stroke="${stroke}" stroke-width="3" stroke-linecap="round" />`;
+        return `<path data-panel="${shape.panel}" d="${shape.d}" fill="none" stroke="${stroke}" stroke-width="${shape.strokeWidth ?? 3}" stroke-linecap="round"${clip} />`;
       }
       const fill = safeColor(color ?? body);
-      const fabric = `<path data-panel="${shape.panel}" d="${shape.d}" fill="${fill}" stroke="${seamColor(fill)}" stroke-width="2" stroke-linejoin="round" />`;
+      const fabric = `<path data-panel="${shape.panel}" d="${shape.d}" fill="${fill}" stroke="${seamColor(fill)}" stroke-width="2" stroke-linejoin="round"${clip} />`;
       return shape.sheen
-        ? `${fabric}<path d="${shape.d}" fill="url(#${sheenId})" pointer-events="none" />`
+        ? `${fabric}<path d="${shape.d}" fill="url(#${sheenId})" pointer-events="none"${clip} />`
         : fabric;
     })
     .join("");
 
-  const details = geo.details
-    .map((d) => `<path d="${d}" fill="none" stroke="${bodySeam}" stroke-width="3" />`)
+  // 2. Custom cut-and-sew panels ("panel" kind) — clipped to garment silhouette
+  const customParts = (c.customParts ?? []).filter(
+    (p) => (p.view === "both" || p.view === view) && isSafeSvgPath(p.path),
+  );
+  const customPanelMarkup = customParts
+    .filter((p) => p.kind === "panel")
+    .map((p) => {
+      const fill = safeColor(p.color ?? body);
+      const clip = clipAttr(p.clipTo);
+      return (
+        `<path data-custom-part="${escapeAttr(p.id)}" d="${p.path}" fill="${fill}" stroke="${seamColor(fill)}" stroke-width="1.8" stroke-linejoin="round"${clip} />` +
+        `<path d="${p.path}" fill="url(#${sheenId})" pointer-events="none"${clip} />`
+      );
+    })
     .join("");
+
+  // 3. Structural details
+  const detailsMarkup = geo.details
+    .map((d) => {
+      const stroke = d.stroke ? safeColor(d.stroke) : bodySeam;
+      const dash = d.dasharray ? ` stroke-dasharray="${d.dasharray}"` : "";
+      const clip = clipAttr(d.clipTo);
+      return `<path d="${d.d}" fill="${d.fill ?? "none"}" stroke="${stroke}" stroke-width="${d.strokeWidth ?? 2.5}" stroke-linecap="round"${dash}${clip} />`;
+    })
+    .join("");
+
+  // 4. Topstitching (single / double / flatlock / piping)
+  let stitchMarkup = "";
+  if (c.stitching.style !== "none") {
+    const stitchColor = c.stitching.color
+      ? safeColor(c.stitching.color)
+      : isDarkColor(body)
+        ? "rgba(255,255,255,0.42)"
+        : "rgba(0,0,0,0.38)";
+
+    if (c.stitching.style === "piping") {
+      stitchMarkup = geo.stitchPaths
+        .map(
+          (d) =>
+            `<path d="${d}" fill="none" stroke="${stitchColor}" stroke-width="3.2" stroke-linecap="round" />`,
+        )
+        .join("");
+    } else if (c.stitching.style === "flatlock") {
+      stitchMarkup = geo.stitchPaths
+        .map(
+          (d) =>
+            `<path d="${d}" fill="none" stroke="${stitchColor}" stroke-width="3.5" stroke-dasharray="2 3" stroke-linecap="butt" />`,
+        )
+        .join("");
+    } else {
+      const dash = 'stroke-dasharray="5 3.5"';
+      const primary = geo.stitchPaths
+        .map(
+          (d) =>
+            `<path d="${d}" fill="none" stroke="${stitchColor}" stroke-width="1.4" ${dash} stroke-linecap="round" />`,
+        )
+        .join("");
+      const secondary =
+        c.stitching.style === "double"
+          ? geo.doubleStitchPaths
+              .map(
+                (d) =>
+                  `<path d="${d}" fill="none" stroke="${stitchColor}" stroke-width="1.4" ${dash} stroke-linecap="round" />`,
+              )
+              .join("")
+          : "";
+      stitchMarkup = primary + secondary;
+    }
+  }
+
+  // 5. Trim stripes / binding
+  let trimMarkup = "";
+  if (c.trim.style !== "none" && geo.trimPaths.length) {
+    const trimColor = c.trim.color
+      ? safeColor(c.trim.color)
+      : isDarkColor(body)
+        ? "#f5f5f4"
+        : "#18181b";
+    trimMarkup = geo.trimPaths
+      .map(
+        (t) =>
+          `<path d="${t.d}" fill="none" stroke="${trimColor}" stroke-width="${t.strokeWidth ?? 3}" stroke-linecap="round" />`,
+      )
+      .join("");
+  }
+
+  // 6. Hardware (zipper teeth, puller, buttons, snaps, eyelets)
+  const hwColor = c.hardwareColor
+    ? safeColor(c.hardwareColor)
+    : isDarkColor(body)
+      ? "#d4d4d8"
+      : "#27272a";
+  const hardwareMarkup = geo.hardware
+    .map((h) => {
+      const fill = h.fill === "current" ? hwColor : h.fill ?? "none";
+      const dash = h.dasharray ? ` stroke-dasharray="${h.dasharray}"` : "";
+      return `<path d="${h.d}" fill="${fill}" stroke="${hwColor}" stroke-width="${h.strokeWidth ?? 1.5}" stroke-linecap="round"${dash} />`;
+    })
+    .join("");
+
+  // 7. Custom stitch / trim paths
+  const customOverlayMarkup = customParts
+    .filter((p) => p.kind !== "panel")
+    .map((p) => {
+      const stroke = safeColor(
+        p.color ?? (isDarkColor(body) ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.45)"),
+      );
+      const sw = p.strokeWidth ?? (p.kind === "stitch" ? 1.8 : 4);
+      const dash = p.dashed || p.kind === "stitch" ? ' stroke-dasharray="5 3.5"' : "";
+      const clip = clipAttr(p.clipTo);
+      return `<path data-custom-part="${escapeAttr(p.id)}" d="${p.path}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"${dash}${clip} />`;
+    })
+    .join("");
+
+  const sleevesClipContent = geo.sleevesClipPaths.map((d) => `<path d="${d}" />`).join("");
 
   return (
     `<defs>` +
@@ -148,9 +180,16 @@ export function garmentMarkup(
     `<stop offset="55%" stop-color="#ffffff" stop-opacity="0" />` +
     `<stop offset="100%" stop-color="#000000" stop-opacity="0.08" />` +
     `</linearGradient>` +
+    `<clipPath id="${torsoClipId}"><path d="${geo.torsoClipPath}" /></clipPath>` +
+    `<clipPath id="${sleevesClipId}">${sleevesClipContent}</clipPath>` +
+    `<clipPath id="${garmentClipId}"><path d="${geo.torsoClipPath}" />${sleevesClipContent}</clipPath>` +
     `</defs>` +
-    `<g filter="url(#${shadowId})">${shapes}${details}</g>`
+    `<g filter="url(#${shadowId})">${panelMarkup}${customPanelMarkup}${detailsMarkup}${stitchMarkup}${trimMarkup}${hardwareMarkup}${customOverlayMarkup}</g>`
   );
+}
+
+function escapeAttr(s: string): string {
+  return s.replace(/[^a-zA-Z0-9_-]/g, "_");
 }
 
 /**

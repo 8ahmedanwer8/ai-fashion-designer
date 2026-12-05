@@ -1,12 +1,13 @@
 "use client";
 
-import type { GarmentType, GarmentView } from "@/lib/types";
+import type { GarmentConstruction, GarmentType, GarmentView } from "@/lib/types";
 import { getPrintAreas } from "@/lib/agent/printAreas";
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "@/lib/store/designStore";
 
 interface PrintAreaOverlayProps {
   garment: GarmentType;
   view: GarmentView;
+  construction?: GarmentConstruction;
 }
 
 /**
@@ -14,8 +15,8 @@ interface PrintAreaOverlayProps {
  * Purely informational (pointer-events-none) — elements are never clipped,
  * the overlay just shows where printing is possible.
  */
-export function PrintAreaOverlay({ garment, view }: PrintAreaOverlayProps) {
-  const areas = getPrintAreas(garment, view);
+export function PrintAreaOverlay({ garment, view, construction }: PrintAreaOverlayProps) {
+  const areas = getPrintAreas(garment, view, construction);
 
   return (
     <svg

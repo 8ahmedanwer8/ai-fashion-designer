@@ -36,6 +36,7 @@ const ALLOWED: ReadonlySet<DesignActionType> = new Set<DesignActionType>([
   "recolorElement",
   "setFont",
   "setPanelColor",
+  "setConstruction",
 ]);
 
 export async function runSelfCheck(

@@ -56,6 +56,66 @@ function applyOne(action: DesignAction): string | null {
       store.setGarment(action.garment);
       return `Set garment to ${action.garment}`;
 
+    case "setConstruction": {
+      const patch: Parameters<typeof store.setConstruction>[0] = {};
+      const changes: string[] = [];
+      if (action.fit) { patch.fit = action.fit; changes.push(`fit=${action.fit}`); }
+      if (action.sleeves) { patch.sleeves = action.sleeves; changes.push(`sleeves=${action.sleeves}`); }
+      if (action.sleeveCut) { patch.sleeveCut = action.sleeveCut; changes.push(`cut=${action.sleeveCut}`); }
+      if (action.collar) { patch.collar = action.collar; changes.push(`collar=${action.collar}`); }
+      if (action.closure) { patch.closure = action.closure; changes.push(`closure=${action.closure}`); }
+      if (action.pocket) { patch.pocket = action.pocket; changes.push(`pocket=${action.pocket}`); }
+      if (action.hem) { patch.hem = action.hem; changes.push(`hem=${action.hem}`); }
+      if (action.cuffs) { patch.cuffs = action.cuffs; changes.push(`cuffs=${action.cuffs}`); }
+      if (action.yoke) { patch.yoke = action.yoke; changes.push(`yoke=${action.yoke}`); }
+      if (action.stitching) {
+        patch.stitching = {
+          ...(action.stitching.style ? { style: action.stitching.style } : {}),
+          ...(action.stitching.color ? { color: resolveColor(action.stitching.color) } : {}),
+        };
+        changes.push(`stitching=${action.stitching.style ?? "color"}`);
+      }
+      if (action.trim) {
+        patch.trim = {
+          ...(action.trim.style ? { style: action.trim.style } : {}),
+          ...(action.trim.color ? { color: resolveColor(action.trim.color) } : {}),
+        };
+        changes.push(`trim=${action.trim.style ?? "color"}`);
+      }
+      if (action.hardwareColor) {
+        patch.hardwareColor = resolveColor(action.hardwareColor);
+        changes.push(`hardware=${patch.hardwareColor}`);
+      }
+      store.setConstruction(patch);
+      return `Updated construction (${changes.join(", ")})`;
+    }
+
+    case "addGarmentPart": {
+      const slug = action.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      const id = action.id ?? (slug || `part_${Date.now().toString(36)}`);
+      store.addGarmentPart({
+        id,
+        name: action.name,
+        kind: action.kind,
+        view: action.view ?? design.view,
+        clipTo: action.clipTo ?? "torso",
+        path: action.path,
+        ...(action.color ? { color: resolveColor(action.color) } : {}),
+        ...(action.strokeWidth !== undefined ? { strokeWidth: action.strokeWidth } : {}),
+        ...(action.dashed !== undefined ? { dashed: action.dashed } : {}),
+      });
+      return `Added custom ${action.kind} "${action.name}"`;
+    }
+
+    case "removeGarmentPart":
+      store.removeGarmentPart(action.target);
+      return action.target === "all"
+        ? "Cleared custom garment parts"
+        : `Removed garment part "${action.target}"`;
+
     case "setGarmentColor": {
       const color = resolveColor(action.color);
       store.setGarmentColor(color);
@@ -63,9 +123,9 @@ function applyOne(action: DesignAction): string | null {
     }
 
     case "setPanelColor": {
-      if (!hasPanel(design.garment, action.panel)) {
-        const has = getPanels(design.garment).map((p) => p.id).join(", ");
-        return `A ${design.garment} has no ${action.panel} (panels: ${has})`;
+      if (!hasPanel(design.garment, action.panel, design.construction)) {
+        const has = getPanels(design.garment, design.construction).map((p) => p.id).join(", ");
+        return `This ${design.garment} has no ${action.panel} (active panels: ${has})`;
       }
       if (/^(body|default|reset|none|same)$/i.test(action.color)) {
         store.setPanelColor(action.panel, null);
@@ -81,7 +141,8 @@ function applyOne(action: DesignAction): string | null {
       const skipped: string[] = [];
       for (const [panel, color] of Object.entries(action.panels ?? {})) {
         if (!color || /^(body|default|reset|none|same)$/i.test(color)) continue;
-        if (hasPanel(design.garment, panel as PanelId)) panelColors[panel] = resolveColor(color);
+        if (hasPanel(design.garment, panel as PanelId, design.construction))
+          panelColors[panel] = resolveColor(color);
         else skipped.push(panel);
       }
       store.createColorway(action.name, resolveColor(action.body), panelColors);
@@ -89,7 +150,7 @@ function applyOne(action: DesignAction): string | null {
       return (
         `Created colorway "${action.name}"` +
         (accents.length ? ` (${accents.join(", ")} accents)` : "") +
-        (skipped.length ? `; no ${skipped.join("/")} on a ${design.garment}` : "")
+        (skipped.length ? `; no ${skipped.join("/")} on this ${design.garment}` : "")
       );
     }
 
@@ -114,7 +175,7 @@ function applyOne(action: DesignAction): string | null {
       // Named area wins for placement (and implies the view); raw x/y remains
       // the fallback for fine positioning.
       const area = action.area
-        ? findArea(action.area, design.garment)
+        ? findArea(action.area, design.garment, design.construction)
         : null;
       const view = area ? area.view : (action.view ?? design.view);
       // If targeting a non-active view, switch so the user sees the result.
@@ -277,7 +338,7 @@ function applyOne(action: DesignAction): string | null {
 
     case "addPlaceholderGraphic": {
       const area = action.area
-        ? findArea(action.area, design.garment)
+        ? findArea(action.area, design.garment, design.construction)
         : null;
       const view = area ? area.view : (action.view ?? design.view);
       if (view !== design.view) store.setView(view);
@@ -363,7 +424,7 @@ function applyLayout(layout: LayoutPreset): string {
       const text = topText(design);
       if (text) {
         // Left chest = upper-left quadrant of the garment, small.
-        const area = findArea("left-chest", design.garment)!.rect;
+        const area = findArea("left-chest", design.garment, design.construction)!.rect;
         store.moveElement(text.id, area.x, area.y + 20);
         store.resizeElement(text.id, 110, 30);
         store.updateElement(text.id, { fontSize: 18, fontWeight: 600 });
@@ -420,7 +481,7 @@ export function placeGeneratedImage(
 ): string {
   const store = useDesignStore.getState();
   const design = store.design;
-  const area = opts.area ? findArea(opts.area, design.garment) : null;
+  const area = opts.area ? findArea(opts.area, design.garment, design.construction) : null;
   const view = area ? area.view : (opts.view ?? design.view);
   if (view !== design.view) store.setView(view);
 

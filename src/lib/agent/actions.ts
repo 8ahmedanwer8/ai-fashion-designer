@@ -1,4 +1,22 @@
-import type { FontId, GarmentType, GarmentView, PanelColors, PanelId, Technique } from "@/lib/types";
+import type {
+  ClosureStyle,
+  CollarStyle,
+  CuffStyle,
+  FitStyle,
+  FontId,
+  GarmentType,
+  GarmentView,
+  HemStyle,
+  PanelColors,
+  PanelId,
+  PocketStyle,
+  SleeveCut,
+  SleeveLength,
+  StitchStyle,
+  Technique,
+  TrimStyle,
+  YokeStyle,
+} from "@/lib/types";
 import type { PrintAreaId } from "./printAreas";
 
 /**
@@ -10,6 +28,9 @@ import type { PrintAreaId } from "./printAreas";
 
 export type DesignActionType =
   | "setGarmentType"
+  | "setConstruction"
+  | "addGarmentPart"
+  | "removeGarmentPart"
   | "setGarmentColor"
   | "setPanelColor"
   | "createColorway"
@@ -50,6 +71,46 @@ export type LayoutPreset =
 export interface SetGarmentTypeAction {
   type: "setGarmentType";
   garment: GarmentType;
+}
+
+/** Update any combination of parametric garment construction properties in one step. */
+export interface SetConstructionAction {
+  type: "setConstruction";
+  fit?: FitStyle;
+  sleeves?: SleeveLength;
+  sleeveCut?: SleeveCut;
+  collar?: CollarStyle;
+  closure?: ClosureStyle;
+  pocket?: PocketStyle;
+  hem?: HemStyle;
+  cuffs?: CuffStyle;
+  yoke?: YokeStyle;
+  stitching?: { style?: StitchStyle; color?: string };
+  trim?: { style?: TrimStyle; color?: string };
+  hardwareColor?: string;
+}
+
+/**
+ * Add a custom cut-and-sew panel, pocket, trim, or seam ("garment code")
+ * as a validated SVG path clipped to the garment silhouette.
+ */
+export interface AddGarmentPartAction {
+  type: "addGarmentPart";
+  id?: string;
+  name: string;
+  kind: "panel" | "stitch" | "trim";
+  view?: "front" | "back" | "both";
+  clipTo?: "torso" | "sleeves" | "garment" | "none";
+  path: string;
+  color?: string;
+  strokeWidth?: number;
+  dashed?: boolean;
+}
+
+/** Remove a custom garment part by id/name, or "all" to clear custom parts. */
+export interface RemoveGarmentPartAction {
+  type: "removeGarmentPart";
+  target: string;
 }
 
 export interface SetGarmentColorAction {
@@ -210,6 +271,9 @@ export interface GenerateGraphicAction {
 
 export type DesignAction =
   | SetGarmentTypeAction
+  | SetConstructionAction
+  | AddGarmentPartAction
+  | RemoveGarmentPartAction
   | SetGarmentColorAction
   | SetPanelColorAction
   | CreateColorwayAction
@@ -239,6 +303,9 @@ export interface AgentResponse {
 /** The full list of action type names (for prompts / docs / validation). */
 export const ACTION_TYPES: DesignActionType[] = [
   "setGarmentType",
+  "setConstruction",
+  "addGarmentPart",
+  "removeGarmentPart",
   "setGarmentColor",
   "setPanelColor",
   "createColorway",

@@ -97,7 +97,7 @@ export function designToSvg(
       : ""
   }</defs>
   ${bg}
-  ${garmentMarkup(design.garment, view, colorsOf(design), "export-garment")}
+  ${garmentMarkup(design.garment, view, colorsOf(design), "export-garment", design.construction)}
   <g>
     ${elements}
   </g>

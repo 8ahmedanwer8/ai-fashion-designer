@@ -4,6 +4,11 @@ import { getPanels, panelColor } from "@/lib/agent/panels";
 import { safeColor } from "./garmentSvg";
 import { fontFaceCss, fontsUsed } from "@/lib/fonts/embedFonts";
 import { getFont } from "@/lib/fonts/registry";
+import {
+  GARMENT_LABELS,
+  resolveConstruction,
+  summarizeConstruction,
+} from "@/lib/garment/construction";
 
 function elementRow(el: DesignElement): string {
   const common = `${el.view} · x:${Math.round(el.x)} y:${Math.round(el.y)} · ${Math.round(
@@ -66,7 +71,8 @@ export function buildDesignSheetHtml(design: DesignState, fontCss = ""): string 
     ? design.elements.map(elementRow).join("\n")
     : `<tr><td colspan="5" class="empty">No elements placed.</td></tr>`;
 
-  const garmentLabel = design.garment === "hoodie" ? "Hoodie" : "T-Shirt";
+  const garmentLabel = GARMENT_LABELS[design.garment] ?? design.garment;
+  const constructionSummary = summarizeConstruction(resolveConstruction(design));
 
   return `<!doctype html>
 <html lang="en">
@@ -109,10 +115,14 @@ export function buildDesignSheetHtml(design: DesignState, fontCss = ""): string 
     <span class="sub">${new Date().toLocaleString()}</span>
   </header>
 
-  <div class="meta">
+  <div class="meta" style="flex-wrap:wrap">
     <div>
       <span class="label">Garment</span>
       <span class="value">${garmentLabel}</span>
+    </div>
+    <div>
+      <span class="label">Construction</span>
+      <span class="value" style="font-size:12px;font-weight:500">${escapeHtml(constructionSummary)}</span>
     </div>
     <div>
       <span class="label">Base Color</span>
@@ -155,7 +165,7 @@ export function buildDesignSheetHtml(design: DesignState, fontCss = ""): string 
 
 /** Panels that differ from the body color, as swatch + name. */
 function panelSummary(design: DesignState): string {
-  const accents = getPanels(design.garment).filter(
+  const accents = getPanels(design.garment, design.construction).filter(
     (p) => p.id !== "body" && design.panelColors[p.id],
   );
   if (accents.length === 0) return "Body color throughout";

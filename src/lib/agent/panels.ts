@@ -1,20 +1,19 @@
 import type {
   DesignState,
+  GarmentConstruction,
   GarmentType,
   GarmentView,
   PanelColors,
   PanelId,
 } from "@/lib/types";
+import { resolveConstruction } from "@/lib/garment/construction";
 
 /**
  * Garment panels — the structural model of the garment itself.
  *
- * Print areas say WHERE artwork can go; panels say WHAT the garment is made
- * of. Each panel is separately colorable, which is what makes colorways
- * ("black body, cream hood, red cuffs") expressible as data the AI can edit.
- *
- * Single source of truth for: the renderer (garmentSvg), the validator, the
- * system prompt / design snapshot, and the colors UI.
+ * Panels are derived dynamically from the garment's active `GarmentConstruction`
+ * so adding a yoke, pocket, cuffs, waistband, or placket immediately exposes it
+ * as a colorable panel for both the AI and the manual UI.
  */
 
 export interface PanelDef {
@@ -26,33 +25,22 @@ export interface PanelDef {
   views: GarmentView[];
 }
 
-const PANELS: Record<GarmentType, PanelDef[]> = {
-  tshirt: [
-    { id: "body", label: "Body", description: "main torso fabric (the base color)", views: ["front", "back"] },
-    { id: "sleeves", label: "Sleeves", description: "both short sleeves", views: ["front", "back"] },
-    { id: "collar", label: "Collar", description: "ribbed neckline band", views: ["front", "back"] },
-  ],
-  hoodie: [
-    { id: "body", label: "Body", description: "main torso fabric (the base color)", views: ["front", "back"] },
-    { id: "sleeves", label: "Sleeves", description: "both long sleeves", views: ["front", "back"] },
-    { id: "cuffs", label: "Cuffs", description: "ribbed sleeve cuffs", views: ["front", "back"] },
-    { id: "hood", label: "Hood", description: "the hood", views: ["front", "back"] },
-    { id: "waistband", label: "Waistband", description: "ribbed hem at the bottom", views: ["front", "back"] },
-    { id: "pocket", label: "Pocket", description: "front kangaroo pocket", views: ["front"] },
-    { id: "drawstrings", label: "Drawstrings", description: "hood drawstrings", views: ["front"] },
-  ],
+const ALL_PANEL_DEFS: Record<PanelId, PanelDef> = {
+  body: { id: "body", label: "Body", description: "main torso fabric (the base color)", views: ["front", "back"] },
+  sleeves: { id: "sleeves", label: "Sleeves", description: "both sleeves", views: ["front", "back"] },
+  cuffs: { id: "cuffs", label: "Cuffs", description: "sleeve cuffs", views: ["front", "back"] },
+  hood: { id: "hood", label: "Hood", description: "the hood", views: ["front", "back"] },
+  collar: { id: "collar", label: "Collar", description: "neckline / collar band", views: ["front", "back"] },
+  yoke: { id: "yoke", label: "Yoke", description: "cut-and-sew yoke / color-block panel", views: ["front", "back"] },
+  placket: { id: "placket", label: "Placket", description: "front button placket or zipper tape", views: ["front"] },
+  waistband: { id: "waistband", label: "Waistband", description: "ribbed hem at the bottom", views: ["front", "back"] },
+  pocket: { id: "pocket", label: "Pocket", description: "front pocket(s)", views: ["front"] },
+  drawstrings: { id: "drawstrings", label: "Drawstrings", description: "hood drawstrings", views: ["front"] },
 };
 
-export const PANEL_IDS: ReadonlySet<string> = new Set<PanelId>([
-  "body",
-  "sleeves",
-  "cuffs",
-  "hood",
-  "waistband",
-  "pocket",
-  "drawstrings",
-  "collar",
-]);
+export const PANEL_IDS: ReadonlySet<string> = new Set<PanelId>(
+  Object.keys(ALL_PANEL_DEFS) as PanelId[],
+);
 
 /** Loose names users and models reach for, mapped onto real panel ids. */
 const ALIASES: Record<string, PanelId> = {
@@ -71,6 +59,8 @@ const ALIASES: Record<string, PanelId> = {
   "bottom band": "waistband",
   band: "waistband",
   "kangaroo pocket": "pocket",
+  pockets: "pocket",
+  "chest pocket": "pocket",
   strings: "drawstrings",
   drawstring: "drawstrings",
   "hood strings": "drawstrings",
@@ -78,6 +68,13 @@ const ALIASES: Record<string, PanelId> = {
   neck: "collar",
   neckline: "collar",
   "neck band": "collar",
+  "shoulder yoke": "yoke",
+  "chest band": "yoke",
+  "color block": "yoke",
+  "split": "yoke",
+  zipper: "placket",
+  "zipper tape": "placket",
+  "button placket": "placket",
 };
 
 /** Normalize a panel name from untrusted input; null if unrecognized. */
@@ -88,12 +85,31 @@ export function normalizePanel(raw: unknown): PanelId | null {
   return ALIASES[key] ?? null;
 }
 
-export function getPanels(garment: GarmentType): PanelDef[] {
-  return PANELS[garment];
+/** Active panels for a garment + construction. */
+export function getPanels(
+  garment: GarmentType,
+  construction?: GarmentConstruction,
+): PanelDef[] {
+  const c = resolveConstruction({ garment, construction });
+  const out: PanelDef[] = [ALL_PANEL_DEFS.body];
+  if (c.sleeves !== "none") out.push(ALL_PANEL_DEFS.sleeves);
+  if (c.sleeves !== "none" && c.cuffs !== "none") out.push(ALL_PANEL_DEFS.cuffs);
+  if (c.collar === "hood") out.push(ALL_PANEL_DEFS.hood);
+  else out.push(ALL_PANEL_DEFS.collar);
+  if (c.yoke !== "none") out.push(ALL_PANEL_DEFS.yoke);
+  if (c.closure !== "none") out.push(ALL_PANEL_DEFS.placket);
+  if (c.hem === "ribbed") out.push(ALL_PANEL_DEFS.waistband);
+  if (c.pocket !== "none") out.push(ALL_PANEL_DEFS.pocket);
+  if (c.collar === "hood") out.push(ALL_PANEL_DEFS.drawstrings);
+  return out;
 }
 
-export function hasPanel(garment: GarmentType, panel: PanelId): boolean {
-  return PANELS[garment].some((p) => p.id === panel);
+export function hasPanel(
+  garment: GarmentType,
+  panel: PanelId,
+  construction?: GarmentConstruction,
+): boolean {
+  return getPanels(garment, construction).some((p) => p.id === panel);
 }
 
 /** The colors a garment renders with (body color + overrides). */

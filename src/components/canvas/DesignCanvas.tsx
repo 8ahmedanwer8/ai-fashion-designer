@@ -149,10 +149,15 @@ export function DesignCanvas() {
           garment={design.garment}
           view={design.view}
           colors={garmentColors}
+          construction={design.construction}
         />
 
         {showPrintAreas && (
-          <PrintAreaOverlay garment={design.garment} view={design.view} />
+          <PrintAreaOverlay
+            garment={design.garment}
+            view={design.view}
+            construction={design.construction}
+          />
         )}
 
         {/* Shared stitched-look filter for embroidered elements. */}

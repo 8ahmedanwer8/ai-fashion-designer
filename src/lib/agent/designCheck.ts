@@ -1,6 +1,7 @@
 import type { DesignElement, DesignState, TextElement } from "@/lib/types";
 import type { DesignAction } from "./actions";
 import { getPrintAreas, rectsIntersect, type Rect } from "./printAreas";
+import { resolveConstruction } from "@/lib/garment/construction";
 
 /**
  * Deterministic design checks: the cheap half of the self-check. These need no
@@ -16,6 +17,7 @@ export interface DesignIssue {
     | "off-print"
     | "tiny-text"
     | "overlap"
+    | "zipper-collision"
     | "embroidery-threads"
     | "embroidery-detail";
   elementId: string;
@@ -27,6 +29,7 @@ export interface DesignIssue {
 export function checkDesign(design: DesignState): DesignIssue[] {
   const issues: DesignIssue[] = [];
   const els = design.elements;
+  const construction = resolveConstruction(design);
 
   for (const el of els) {
     const sameView = els.filter((o) => o.view === el.view && o.id !== el.id);
@@ -93,8 +96,22 @@ export function checkDesign(design: DesignState): DesignIssue[] {
       }
     }
 
+    // Full-zip front closure collision (crossing x=300 on front view).
+    if (
+      el.view === "front" &&
+      construction.closure === "full-zip" &&
+      el.x < 294 &&
+      el.x + el.width > 306
+    ) {
+      issues.push({
+        kind: "zipper-collision",
+        elementId: el.id,
+        message: `${capitalize(label)} crosses the front zipper track; consider moving it to the left chest or back.`,
+      });
+    }
+
     // Mostly outside every print area for its view.
-    const areas = getPrintAreas(design.garment, el.view).map((a) => a.rect);
+    const areas = getPrintAreas(design.garment, el.view, construction).map((a) => a.rect);
     const inside = Math.max(0, ...areas.map((r) => overlapArea(el, r)));
     if (inside / (el.width * el.height) < 0.5) {
       issues.push({

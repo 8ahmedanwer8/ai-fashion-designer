@@ -1,13 +1,31 @@
 import type {
   Colorway,
+  CustomGarmentPart,
   DesignElement,
   DesignState,
+  GarmentConstruction,
   GarmentType,
   GarmentView,
   PanelColors,
 } from "@/lib/types";
 import { normalizePanel } from "@/lib/agent/panels";
 import { normalizeFont } from "@/lib/fonts/registry";
+import {
+  CLOSURE_STYLES,
+  COLLAR_STYLES,
+  CUFF_STYLES,
+  FIT_STYLES,
+  HEM_STYLES,
+  isSafeSvgPath,
+  normalizeGarmentType,
+  POCKET_STYLES,
+  presetConstruction,
+  SLEEVE_CUTS,
+  SLEEVE_LENGTHS,
+  STITCH_STYLES,
+  TRIM_STYLES,
+  YOKE_STYLES,
+} from "@/lib/garment/construction";
 import type { DesignFile } from "./exportJson";
 
 /**
@@ -40,9 +58,9 @@ function validateDesign(value: unknown): DesignState {
   }
   const d = value as Record<string, unknown>;
 
-  const garment = d.garment;
-  if (garment !== "tshirt" && garment !== "hoodie") {
-    throw new Error(`Invalid garment type: ${String(garment)}`);
+  const garment = normalizeGarmentType(d.garment);
+  if (!garment) {
+    throw new Error(`Invalid garment type: ${String(d.garment)}`);
   }
 
   const view = d.view;
@@ -61,8 +79,9 @@ function validateDesign(value: unknown): DesignState {
   const elements = d.elements.map((el, i) => validateElement(el, i));
 
   return {
-    garment: garment as GarmentType,
+    garment,
     view: view as GarmentView,
+    ...(d.construction ? { construction: parseConstruction(d.construction, garment) } : {}),
     garmentColor: d.garmentColor,
     // Older files predate panels/colorways: default to none.
     panelColors: parsePanelColors(d.panelColors),
@@ -70,6 +89,66 @@ function validateDesign(value: unknown): DesignState {
       ? d.colorways.flatMap((c, i) => parseColorway(c, i))
       : [],
     elements,
+  };
+}
+
+function parseConstruction(value: unknown, garment: GarmentType): GarmentConstruction {
+  const base = presetConstruction(garment);
+  if (!value || typeof value !== "object") return base;
+  const c = value as Record<string, unknown>;
+  const pick = <T extends string>(val: unknown, allowed: readonly T[], fallback: T): T =>
+    typeof val === "string" && (allowed as readonly string[]).includes(val) ? (val as T) : fallback;
+
+  const stRaw = c.stitching && typeof c.stitching === "object" ? (c.stitching as Record<string, unknown>) : {};
+  const trRaw = c.trim && typeof c.trim === "object" ? (c.trim as Record<string, unknown>) : {};
+
+  const customParts: CustomGarmentPart[] = Array.isArray(c.customParts)
+    ? c.customParts.flatMap((p, i): CustomGarmentPart[] => {
+        if (!p || typeof p !== "object") return [];
+        const obj = p as Record<string, unknown>;
+        if (!isSafeSvgPath(obj.path)) return [];
+        const kind = obj.kind === "panel" || obj.kind === "stitch" || obj.kind === "trim" ? obj.kind : "panel";
+        const view = obj.view === "front" || obj.view === "back" || obj.view === "both" ? obj.view : "front";
+        const clipTo =
+          obj.clipTo === "torso" || obj.clipTo === "sleeves" || obj.clipTo === "garment" || obj.clipTo === "none"
+            ? obj.clipTo
+            : "torso";
+        return [
+          {
+            id: typeof obj.id === "string" && obj.id ? obj.id : `part_${i}`,
+            name: typeof obj.name === "string" && obj.name ? obj.name : `Part ${i + 1}`,
+            kind,
+            view,
+            clipTo,
+            path: obj.path.trim(),
+            ...(typeof obj.color === "string" ? { color: obj.color } : {}),
+            ...(typeof obj.strokeWidth === "number" ? { strokeWidth: obj.strokeWidth } : {}),
+            ...(typeof obj.dashed === "boolean" ? { dashed: obj.dashed } : {}),
+          },
+        ];
+      })
+    : [];
+
+  return {
+    fit: pick(c.fit, FIT_STYLES, base.fit),
+    sleeves: pick(c.sleeves, SLEEVE_LENGTHS, base.sleeves),
+    sleeveCut: pick(c.sleeveCut, SLEEVE_CUTS, base.sleeveCut),
+    collar: pick(c.collar, COLLAR_STYLES, base.collar),
+    closure: pick(c.closure, CLOSURE_STYLES, base.closure),
+    pocket: pick(c.pocket, POCKET_STYLES, base.pocket),
+    hem: pick(c.hem, HEM_STYLES, base.hem),
+    cuffs: pick(c.cuffs, CUFF_STYLES, base.cuffs),
+    yoke: pick(c.yoke, YOKE_STYLES, base.yoke),
+    stitching: {
+      style: pick(stRaw.style, STITCH_STYLES, base.stitching.style),
+      ...(typeof stRaw.color === "string" ? { color: stRaw.color } : {}),
+    },
+    trim: {
+      style: pick(trRaw.style, TRIM_STYLES, base.trim.style),
+      ...(typeof trRaw.color === "string" ? { color: trRaw.color } : {}),
+    },
+    ...(typeof c.hardwareColor === "string" ? { hardwareColor: c.hardwareColor } : {}),
+    customParts,
   };
 }
 

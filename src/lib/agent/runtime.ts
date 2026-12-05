@@ -132,7 +132,7 @@ export async function runGeneration(
 ): Promise<GenerationResult> {
   // Tell the image model what it's printing on and where.
   const design = useDesignStore.getState().design;
-  const area = action.area ? findArea(action.area, design.garment) : null;
+  const area = action.area ? findArea(action.area, design.garment, design.construction) : null;
   const view = area?.view ?? action.view ?? design.view;
   const imagePrompt = buildImagePrompt(action.prompt, {
     garment: design.garment,

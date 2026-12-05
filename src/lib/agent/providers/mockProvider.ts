@@ -53,11 +53,41 @@ export class MockProvider implements AgentProvider {
       };
     }
 
-    // --- Garment type ---
-    if (/\bhoodie\b/.test(msg) && design.garment !== "hoodie") {
-      actions.push({ type: "setGarmentType", garment: "hoodie" });
-    } else if (/\b(t-?shirt|tee)\b/.test(msg) && design.garment !== "tshirt") {
-      actions.push({ type: "setGarmentType", garment: "tshirt" });
+    // --- Garment presets ---
+    const presetMatch: [RegExp, import("@/lib/types").GarmentType][] = [
+      [/\b(hoodie|hoody)\b/, "hoodie"],
+      [/\b(crewneck|sweatshirt|sweater)\b/, "crewneck"],
+      [/\b(long\s*sleeve)\b/, "longsleeve"],
+      [/\bpolo\b/, "polo"],
+      [/\b(jacket|bomber|varsity|track\s*jacket|windbreaker)\b/, "jacket"],
+      [/\b(work\s*shirt|chore\s*jacket|overshirt|camp\s*shirt)\b/, "workshirt"],
+      [/\b(tank\s*top|tank|sleeveless)\b/, "tank"],
+      [/\b(t-?shirt|tee)\b/, "tshirt"],
+    ];
+    for (const [re, g] of presetMatch) {
+      if (re.test(msg)) {
+        if (design.garment !== g) actions.push({ type: "setGarmentType", garment: g });
+        break;
+      }
+    }
+
+    // --- Parametric construction (fit, sleeves, collar, closure, pockets, yoke, stitching, trim) ---
+    const constructionPatch = detectConstruction(msg);
+    if (constructionPatch) {
+      actions.push(constructionPatch);
+    }
+
+    // --- Custom garment-code part example in mock mode ---
+    if (/\bdiagonal\s*(panel|block|color[- ]?block)\b/.test(msg)) {
+      actions.push({
+        type: "addGarmentPart",
+        name: "Diagonal Chest Block",
+        kind: "panel",
+        view: design.view,
+        clipTo: "torso",
+        path: "M130 330 L470 230 L470 650 L130 650 Z",
+        color: "#e5e5e0",
+      });
     }
 
     // --- Colorways: "give me 3 colorways", "save this as Midnight" ---
@@ -466,6 +496,12 @@ function describeAction(a: DesignAction): string {
   switch (a.type) {
     case "setGarmentType":
       return `switched to a ${a.garment}`;
+    case "setConstruction":
+      return "updated the garment construction";
+    case "addGarmentPart":
+      return `added custom ${a.kind} "${a.name}"`;
+    case "removeGarmentPart":
+      return `removed garment part "${a.target}"`;
     case "setGarmentColor":
       return `recolored the garment ${a.color}`;
     case "setPanelColor":
@@ -533,4 +569,66 @@ function joinHuman(items: string[]): string {
 
 function delay(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+function detectConstruction(msg: string): DesignAction | null {
+  const patch: import("../actions").SetConstructionAction = { type: "setConstruction" };
+  let any = false;
+
+  if (/\bboxy\b/.test(msg)) { patch.fit = "boxy"; any = true; }
+  else if (/\bcropped\b/.test(msg)) { patch.fit = "cropped"; any = true; }
+  else if (/\boversized\b/.test(msg)) { patch.fit = "oversized"; any = true; }
+  else if (/\bathletic\b|\bslim\b/.test(msg)) { patch.fit = "athletic"; any = true; }
+
+  if (/\braglan\b/.test(msg)) { patch.sleeveCut = "raglan"; any = true; }
+  else if (/\bdropped\s*shoulder|\bdrop\s*shoulder\b/.test(msg)) { patch.sleeveCut = "dropped"; any = true; }
+
+  if (/\b3\/4\b|\bthree[- ]quarter\b/.test(msg)) { patch.sleeves = "three-quarter"; any = true; }
+  else if (/\bsleeveless\b/.test(msg)) { patch.sleeves = "none"; any = true; }
+
+  if (/\bv[- ]?neck\b/.test(msg)) { patch.collar = "vneck"; any = true; }
+  else if (/\bmock[- ]?neck\b|\bturtle\s*neck\b|\bstand\s*collar\b/.test(msg)) { patch.collar = "mock"; any = true; }
+  else if (/\bcamp\s*collar\b|\bnotched\s*collar\b/.test(msg)) { patch.collar = "camp"; any = true; }
+
+  if (/\bhalf[- ]?zip\b|\bquarter[- ]?zip\b/.test(msg)) { patch.closure = "half-zip"; any = true; }
+  else if (/\bfull[- ]?zip\b|\bzip[- ]?up\b|\bzipper\b/.test(msg)) { patch.closure = "full-zip"; any = true; }
+  else if (/\bsnaps?\b/.test(msg)) { patch.closure = "snaps"; any = true; }
+  else if (/\bbutton(s|[- ]?up|[- ]?down)?\b/.test(msg)) { patch.closure = "buttons"; any = true; }
+
+  if (/\bflap\s*pockets?\b|\bcargo\s*pockets?\b/.test(msg)) { patch.pocket = "chest-flap"; any = true; }
+  else if (/\bdual\s*chest\s*pockets?\b|\btwo\s*chest\s*pockets?\b/.test(msg)) { patch.pocket = "chest-dual"; any = true; }
+  else if (/\bchest\s*pocket\b/.test(msg)) { patch.pocket = "chest-left"; any = true; }
+  else if (/\bsplit\s*kangaroo\b/.test(msg)) { patch.pocket = "split-kangaroo"; any = true; }
+  else if (/\bkangaroo\b/.test(msg)) { patch.pocket = "kangaroo"; any = true; }
+  else if (/\bwelt\s*pockets?\b/.test(msg)) { patch.pocket = "welt"; any = true; }
+
+  if (/\braw\s*hem\b/.test(msg)) { patch.hem = "raw"; any = true; }
+  else if (/\bcurved\s*hem\b|\bshirt\s*tail\b/.test(msg)) { patch.hem = "curved"; any = true; }
+  else if (/\bribbed\s*hem\b|\bwaistband\b/.test(msg)) { patch.hem = "ribbed"; any = true; }
+
+  if (/\bv[- ]?yoke\b|\bchevron\b/.test(msg)) { patch.yoke = "v-yoke"; any = true; }
+  else if (/\bwestern\s*yoke\b/.test(msg)) { patch.yoke = "western"; any = true; }
+  else if (/\bchest\s*band\b|\bchest\s*stripe\b/.test(msg)) { patch.yoke = "chest-band"; any = true; }
+  else if (/\bsplit\s*(color|body|front|vertical)\b|\bhalf\s*and\s*half\b/.test(msg)) { patch.yoke = "split-vertical"; any = true; }
+  else if (/\byoke\b/.test(msg)) { patch.yoke = "horizontal"; any = true; }
+
+  if (/\bflatlock\b/.test(msg)) { patch.stitching = { style: "flatlock" }; any = true; }
+  else if (/\bpiping\b/.test(msg)) { patch.stitching = { style: "piping" }; any = true; }
+  else if (/\bdouble[- ]?(needle|stitch)\b|\bcontrast\s*stitch/.test(msg)) {
+    patch.stitching = { style: "double", color: "#d97706" };
+    any = true;
+  } else if (/\btopstitch|\bstitching\b/.test(msg)) {
+    patch.stitching = { style: "single" };
+    any = true;
+  }
+
+  if (/\bvarsity\s*(trim|stripe|rib)|\bdouble\s*stripe\b/.test(msg)) {
+    patch.trim = { style: "varsity-double" };
+    any = true;
+  } else if (/\bringer\b|\bcontrast\s*binding\b/.test(msg)) {
+    patch.trim = { style: "contrast-binding" };
+    any = true;
+  }
+
+  return any ? patch : null;
 }

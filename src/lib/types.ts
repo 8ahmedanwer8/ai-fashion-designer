@@ -9,7 +9,81 @@
  *     such as addText / moveElement / resizeElement / setGarmentColor.
  */
 
-export type GarmentType = "tshirt" | "hoodie";
+export type GarmentType =
+  | "tshirt"
+  | "hoodie"
+  | "crewneck"
+  | "longsleeve"
+  | "polo"
+  | "jacket"
+  | "workshirt"
+  | "tank";
+
+export type FitStyle = "regular" | "boxy" | "cropped" | "oversized" | "athletic";
+export type SleeveLength = "none" | "short" | "three-quarter" | "long";
+export type SleeveCut = "set-in" | "raglan" | "dropped";
+export type CollarStyle = "crew" | "vneck" | "mock" | "polo" | "camp" | "hood";
+export type ClosureStyle = "none" | "full-zip" | "half-zip" | "buttons" | "snaps";
+export type PocketStyle =
+  | "none"
+  | "kangaroo"
+  | "split-kangaroo"
+  | "chest-left"
+  | "chest-dual"
+  | "chest-flap"
+  | "welt";
+export type HemStyle = "straight" | "ribbed" | "curved" | "raw";
+export type CuffStyle = "none" | "ribbed" | "banded";
+export type YokeStyle =
+  | "none"
+  | "horizontal"
+  | "v-yoke"
+  | "western"
+  | "chest-band"
+  | "split-vertical";
+export type StitchStyle = "none" | "single" | "double" | "flatlock" | "piping";
+export type TrimStyle = "none" | "single-stripe" | "varsity-double" | "contrast-binding";
+
+/**
+ * Custom cut-and-sew panel, pocket, trim, or seam authored as validated SVG
+ * path geometry in the 600x700 canvas space and clipped to the garment.
+ */
+export interface CustomGarmentPart {
+  id: string;
+  name: string;
+  kind: "panel" | "stitch" | "trim";
+  view: "front" | "back" | "both";
+  /** Which silhouette clip mask constrains this part so it stays on the garment. */
+  clipTo: "torso" | "sleeves" | "garment" | "none";
+  /** Validated SVG path `d` string in 600x700 coordinates. */
+  path: string;
+  color?: string;
+  strokeWidth?: number;
+  dashed?: boolean;
+}
+
+/** Full parametric construction specification of a garment. */
+export interface GarmentConstruction {
+  fit: FitStyle;
+  sleeves: SleeveLength;
+  sleeveCut: SleeveCut;
+  collar: CollarStyle;
+  closure: ClosureStyle;
+  pocket: PocketStyle;
+  hem: HemStyle;
+  cuffs: CuffStyle;
+  yoke: YokeStyle;
+  stitching: {
+    style: StitchStyle;
+    color?: string;
+  };
+  trim: {
+    style: TrimStyle;
+    color?: string;
+  };
+  hardwareColor?: string;
+  customParts?: CustomGarmentPart[];
+}
 
 export type GarmentView = "front" | "back";
 
@@ -92,7 +166,9 @@ export type PanelId =
   | "waistband"
   | "pocket"
   | "drawstrings"
-  | "collar";
+  | "collar"
+  | "yoke"
+  | "placket";
 
 /** Per-panel color overrides; a missing panel follows the body color. */
 export type PanelColors = Partial<Record<PanelId, string>>;
@@ -109,6 +185,8 @@ export interface Colorway {
 export interface DesignState {
   garment: GarmentType;
   view: GarmentView;
+  /** Parametric construction overrides; missing fields fall back to the garment preset. */
+  construction?: GarmentConstruction;
   /** Body color, and the default for every panel without an override. */
   garmentColor: string;
   panelColors: PanelColors;

@@ -7,8 +7,11 @@
  * route, but generation must work fully offline, so we keep a solid local
  * fallback here.
  */
+import type { GarmentType } from "@/lib/types";
+import { GARMENT_LABELS } from "@/lib/garment/construction";
+
 export interface PrintContext {
-  garment: "tshirt" | "hoodie";
+  garment: GarmentType;
   /** Hex color of the panel the art is printed on. */
   fabricColor: string;
   /** Human placement, e.g. "back center". */
@@ -43,7 +46,7 @@ export function buildImagePrompt(userRequest: string, ctx?: PrintContext): strin
   // sit close to the fabric color instead of haloing.
   const dark = isDark(ctx.fabricColor);
   const fabric = `${describeColor(ctx.fabricColor)} (${ctx.fabricColor})`;
-  const garment = ctx.garment === "tshirt" ? "t-shirt" : "hoodie";
+  const garment = (GARMENT_LABELS[ctx.garment] ?? ctx.garment).toLowerCase();
   const key = dark ? "pure black (#000000)" : "pure white (#FFFFFF)";
   const method =
     ctx.technique === "embroidery"

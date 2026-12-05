@@ -2,15 +2,43 @@
 
 import { useState } from "react";
 
-import type { Colorway, DesignState, GarmentType, GarmentView } from "@/lib/types";
+import type {
+  ClosureStyle,
+  CollarStyle,
+  Colorway,
+  CuffStyle,
+  DesignState,
+  FitStyle,
+  GarmentConstruction,
+  GarmentType,
+  GarmentView,
+  HemStyle,
+  PocketStyle,
+  SleeveCut,
+  SleeveLength,
+  StitchStyle,
+  TrimStyle,
+  YokeStyle,
+} from "@/lib/types";
 import { useDesignStore } from "@/lib/store/designStore";
 import { getPanels, panelColor } from "@/lib/agent/panels";
+import {
+  CLOSURE_STYLES,
+  COLLAR_STYLES,
+  CUFF_STYLES,
+  FIT_STYLES,
+  GARMENT_LABELS,
+  GARMENT_TYPES,
+  HEM_STYLES,
+  POCKET_STYLES,
+  resolveConstruction,
+  SLEEVE_CUTS,
+  SLEEVE_LENGTHS,
+  STITCH_STYLES,
+  TRIM_STYLES,
+  YOKE_STYLES,
+} from "@/lib/garment/construction";
 import { cn } from "@/lib/utils";
-
-const GARMENTS: { value: GarmentType; label: string }[] = [
-  { value: "tshirt", label: "T-Shirt" },
-  { value: "hoodie", label: "Hoodie" },
-];
 
 const VIEWS: { value: GarmentView; label: string }[] = [
   { value: "front", label: "Front" },
@@ -39,21 +67,21 @@ export function GarmentControls() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Garment type */}
-      <Section label="Garment">
-        <div className="grid grid-cols-2 gap-2">
-          {GARMENTS.map((g) => (
+      {/* Garment presets */}
+      <Section label="Garment Preset">
+        <div className="grid grid-cols-2 gap-1.5">
+          {GARMENT_TYPES.map((g) => (
             <button
-              key={g.value}
-              onClick={() => setGarment(g.value)}
+              key={g}
+              onClick={() => setGarment(g)}
               className={cn(
-                "rounded-md border px-3 py-2.5 text-sm font-medium transition-colors",
-                garment === g.value
+                "rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors",
+                garment === g
                   ? "border-transparent bg-primary text-primary-foreground"
                   : "border-border text-foreground hover:bg-accent",
               )}
             >
-              {g.label}
+              {GARMENT_LABELS[g]}
             </button>
           ))}
         </div>
@@ -78,6 +106,9 @@ export function GarmentControls() {
           ))}
         </div>
       </Section>
+
+      {/* Parametric construction */}
+      <ConstructionControls />
 
       {/* Body color */}
       <Section label="Body Color">
@@ -118,11 +149,234 @@ export function GarmentControls() {
   );
 }
 
+/** Parametric construction controls: silhouette, sleeves, collar, closures, pockets, yokes, stitching, trim. */
+function ConstructionControls() {
+  const design = useDesignStore((s) => s.design);
+  const setConstruction = useDesignStore((s) => s.setConstruction);
+  const removeGarmentPart = useDesignStore((s) => s.removeGarmentPart);
+  const [open, setOpen] = useState(true);
+  const c = resolveConstruction(design);
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center justify-between text-left"
+      >
+        <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+          Construction
+        </span>
+        <span className="font-mono text-[10px] text-muted-foreground">
+          {open ? "−" : "+"}
+        </span>
+      </button>
+
+      {open && (
+        <div className="grid grid-cols-2 gap-2">
+          <SelectField
+            label="Fit"
+            value={c.fit}
+            options={FIT_STYLES}
+            onChange={(fit) => setConstruction({ fit: fit as FitStyle })}
+          />
+          <SelectField
+            label="Collar"
+            value={c.collar}
+            options={COLLAR_STYLES}
+            onChange={(collar) => setConstruction({ collar: collar as CollarStyle })}
+          />
+          <SelectField
+            label="Sleeves"
+            value={c.sleeves}
+            options={SLEEVE_LENGTHS}
+            onChange={(sleeves) => setConstruction({ sleeves: sleeves as SleeveLength })}
+          />
+          <SelectField
+            label="Sleeve Cut"
+            value={c.sleeveCut}
+            options={SLEEVE_CUTS}
+            disabled={c.sleeves === "none"}
+            onChange={(sleeveCut) => setConstruction({ sleeveCut: sleeveCut as SleeveCut })}
+          />
+          <SelectField
+            label="Closure"
+            value={c.closure}
+            options={CLOSURE_STYLES}
+            onChange={(closure) => setConstruction({ closure: closure as ClosureStyle })}
+          />
+          <SelectField
+            label="Pocket"
+            value={c.pocket}
+            options={POCKET_STYLES}
+            onChange={(pocket) => setConstruction({ pocket: pocket as PocketStyle })}
+          />
+          <SelectField
+            label="Hem"
+            value={c.hem}
+            options={HEM_STYLES}
+            onChange={(hem) => setConstruction({ hem: hem as HemStyle })}
+          />
+          <SelectField
+            label="Cuffs"
+            value={c.cuffs}
+            options={CUFF_STYLES}
+            disabled={c.sleeves === "none"}
+            onChange={(cuffs) => setConstruction({ cuffs: cuffs as CuffStyle })}
+          />
+          <div className="col-span-2">
+            <SelectField
+              label="Yoke / Cut-and-Sew"
+              value={c.yoke}
+              options={YOKE_STYLES}
+              onChange={(yoke) => setConstruction({ yoke: yoke as YokeStyle })}
+            />
+          </div>
+
+          {/* Stitching + optional color */}
+          <div className="col-span-2 flex items-end gap-1.5">
+            <div className="flex-1">
+              <SelectField
+                label="Topstitching"
+                value={c.stitching.style}
+                options={STITCH_STYLES}
+                onChange={(style) =>
+                  setConstruction({ stitching: { style: style as StitchStyle } })
+                }
+              />
+            </div>
+            {c.stitching.style !== "none" && (
+              <label
+                className="relative h-8 w-8 shrink-0 cursor-pointer overflow-hidden rounded-md border border-border"
+                style={{ backgroundColor: c.stitching.color ?? "#e5e5e5" }}
+                title="Stitching thread color"
+              >
+                <input
+                  type="color"
+                  value={toHex(c.stitching.color ?? "#e5e5e5")}
+                  onChange={(e) =>
+                    setConstruction({ stitching: { color: e.target.value } })
+                  }
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                  aria-label="Stitching color"
+                />
+              </label>
+            )}
+          </div>
+
+          {/* Trim + optional color */}
+          <div className="col-span-2 flex items-end gap-1.5">
+            <div className="flex-1">
+              <SelectField
+                label="Rib / Binding Trim"
+                value={c.trim.style}
+                options={TRIM_STYLES}
+                onChange={(style) =>
+                  setConstruction({ trim: { style: style as TrimStyle } })
+                }
+              />
+            </div>
+            {c.trim.style !== "none" && (
+              <label
+                className="relative h-8 w-8 shrink-0 cursor-pointer overflow-hidden rounded-md border border-border"
+                style={{ backgroundColor: c.trim.color ?? "#f5f5f4" }}
+                title="Trim stripe color"
+              >
+                <input
+                  type="color"
+                  value={toHex(c.trim.color ?? "#f5f5f4")}
+                  onChange={(e) =>
+                    setConstruction({ trim: { color: e.target.value } })
+                  }
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                  aria-label="Trim color"
+                />
+              </label>
+            )}
+          </div>
+
+          {/* Custom garment parts authored via garment code */}
+          {c.customParts && c.customParts.length > 0 && (
+            <div className="col-span-2 mt-1 flex flex-col gap-1">
+              <span className="text-[10px] font-medium text-muted-foreground">
+                Custom Parts ({c.customParts.length})
+              </span>
+              {c.customParts.map((part) => (
+                <div
+                  key={part.id}
+                  className="flex items-center gap-2 rounded-md border border-border px-2 py-1 text-xs"
+                >
+                  <span
+                    className="h-3 w-3 shrink-0 rounded-sm border border-border"
+                    style={{ backgroundColor: part.color ?? "#888888" }}
+                  />
+                  <span className="flex-1 truncate">{part.name}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    {part.kind}
+                  </span>
+                  <button
+                    onClick={() => removeGarmentPart(part.id)}
+                    className="text-muted-foreground hover:text-foreground"
+                    aria-label={`Remove ${part.name}`}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SelectField({
+  label,
+  value,
+  options,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: readonly string[];
+  disabled?: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-[10px] text-muted-foreground">{label}</span>
+      <select
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring/60 disabled:opacity-40"
+      >
+        {options.map((opt) => (
+          <option key={opt} value={opt}>
+            {formatOption(opt)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function formatOption(opt: string): string {
+  return opt
+    .split("-")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
 /** Per-panel colors: everything except the body, which has its own section. */
 function PanelColors() {
   const design = useDesignStore((s) => s.design);
   const setPanelColor = useDesignStore((s) => s.setPanelColor);
-  const panels = getPanels(design.garment).filter((p) => p.id !== "body");
+  const panels = getPanels(design.garment, design.construction).filter(
+    (p) => p.id !== "body",
+  );
 
   return (
     <Section label="Panels">
@@ -206,7 +460,11 @@ function Colorways() {
                   className="flex flex-1 items-center gap-2 text-left"
                   title={`Apply ${cw.name}`}
                 >
-                  <ColorwaySwatch colorway={cw} garment={design.garment} />
+                  <ColorwaySwatch
+                    colorway={cw}
+                    garment={design.garment}
+                    construction={design.construction}
+                  />
                   <span className="truncate text-xs">{cw.name}</span>
                 </button>
                 <button
@@ -244,11 +502,13 @@ function Colorways() {
 function ColorwaySwatch({
   colorway,
   garment,
+  construction,
 }: {
   colorway: Colorway;
   garment: GarmentType;
+  construction?: GarmentConstruction;
 }) {
-  const accents = getPanels(garment)
+  const accents = getPanels(garment, construction)
     .filter((p) => p.id !== "body" && colorway.panelColors[p.id])
     .map((p) => colorway.panelColors[p.id]!)
     .filter((c, i, all) => all.indexOf(c) === i)

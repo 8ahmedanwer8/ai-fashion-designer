@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import type { GarmentType, GarmentView } from "@/lib/types";
+import type { GarmentConstruction, GarmentType, GarmentView } from "@/lib/types";
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "@/lib/store/designStore";
 import type { GarmentColors } from "@/lib/agent/panels";
 import { garmentMarkup } from "@/lib/export/garmentSvg";
@@ -9,17 +9,18 @@ interface GarmentMockupProps {
   garment: GarmentType;
   view: GarmentView;
   colors: GarmentColors;
+  construction?: GarmentConstruction;
 }
 
 /**
  * Colorable garment rendered as SVG. The markup comes from the shared
  * `garmentMarkup` renderer (colors are sanitized there), so the exported PNG
- * matches this exactly, per-panel colors included.
+ * matches this exactly, per-panel colors and construction included.
  */
-export function GarmentMockup({ garment, view, colors }: GarmentMockupProps) {
+export function GarmentMockup({ garment, view, colors, construction }: GarmentMockupProps) {
   const markup = useMemo(
-    () => garmentMarkup(garment, view, colors, "canvas-garment"),
-    [garment, view, colors],
+    () => garmentMarkup(garment, view, colors, "canvas-garment", construction),
+    [garment, view, colors, construction],
   );
 
   return (

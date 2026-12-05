@@ -1,16 +1,33 @@
 import type {
+  AddGarmentPartAction,
   AddPlaceholderGraphicAction,
   AddTextAction,
   DesignAction,
   ElementSelector,
   GenerateGraphicAction,
   LayoutPreset,
+  SetConstructionAction,
   SetFontAction,
   SetTechniqueAction,
 } from "./actions";
 import { PRINT_AREA_IDS, type PrintAreaId } from "./printAreas";
 import { normalizePanel } from "./panels";
 import { normalizeFont } from "@/lib/fonts/registry";
+import {
+  CLOSURE_STYLES,
+  COLLAR_STYLES,
+  CUFF_STYLES,
+  FIT_STYLES,
+  HEM_STYLES,
+  isSafeSvgPath,
+  normalizeGarmentType,
+  POCKET_STYLES,
+  SLEEVE_CUTS,
+  SLEEVE_LENGTHS,
+  STITCH_STYLES,
+  TRIM_STYLES,
+  YOKE_STYLES,
+} from "@/lib/garment/construction";
 
 /**
  * Validates raw, untrusted action data (e.g. parsed from an LLM response)
@@ -24,8 +41,18 @@ export interface ValidationResult {
   errors: string[];
 }
 
-const GARMENTS = new Set(["tshirt", "hoodie"]);
 const VIEWS = new Set(["front", "back"]);
+const FIT_SET = new Set<string>(FIT_STYLES);
+const SLEEVE_LEN_SET = new Set<string>(SLEEVE_LENGTHS);
+const SLEEVE_CUT_SET = new Set<string>(SLEEVE_CUTS);
+const COLLAR_SET = new Set<string>(COLLAR_STYLES);
+const CLOSURE_SET = new Set<string>(CLOSURE_STYLES);
+const POCKET_SET = new Set<string>(POCKET_STYLES);
+const HEM_SET = new Set<string>(HEM_STYLES);
+const CUFF_SET = new Set<string>(CUFF_STYLES);
+const YOKE_SET = new Set<string>(YOKE_STYLES);
+const STITCH_SET = new Set<string>(STITCH_STYLES);
+const TRIM_SET = new Set<string>(TRIM_STYLES);
 const ALIGNS = new Set(["left", "center", "right"]);
 const LAYOUTS = new Set<LayoutPreset>([
   "minimal",
@@ -81,10 +108,120 @@ function validateOne(item: unknown, index: number): OneResult {
   const type = a.type;
 
   switch (type) {
-    case "setGarmentType":
-      if (!isGarment(a.garment))
-        return fail(index, "setGarmentType needs garment 'tshirt'|'hoodie'.");
-      return ok({ type, garment: a.garment as "tshirt" | "hoodie" });
+    case "setGarmentType": {
+      const garment = normalizeGarmentType(a.garment);
+      if (!garment)
+        return fail(
+          index,
+          "setGarmentType needs garment 'tshirt'|'hoodie'|'crewneck'|'longsleeve'|'polo'|'jacket'|'workshirt'|'tank'.",
+        );
+      return ok({ type, garment });
+    }
+
+    case "setConstruction": {
+      const action: SetConstructionAction = { type };
+      let hasAny = false;
+      if (typeof a.fit === "string" && FIT_SET.has(a.fit)) {
+        action.fit = a.fit as SetConstructionAction["fit"];
+        hasAny = true;
+      }
+      if (typeof a.sleeves === "string" && SLEEVE_LEN_SET.has(a.sleeves)) {
+        action.sleeves = a.sleeves as SetConstructionAction["sleeves"];
+        hasAny = true;
+      }
+      if (typeof a.sleeveCut === "string" && SLEEVE_CUT_SET.has(a.sleeveCut)) {
+        action.sleeveCut = a.sleeveCut as SetConstructionAction["sleeveCut"];
+        hasAny = true;
+      }
+      if (typeof a.collar === "string" && COLLAR_SET.has(a.collar)) {
+        action.collar = a.collar as SetConstructionAction["collar"];
+        hasAny = true;
+      }
+      if (typeof a.closure === "string" && CLOSURE_SET.has(a.closure)) {
+        action.closure = a.closure as SetConstructionAction["closure"];
+        hasAny = true;
+      }
+      if (typeof a.pocket === "string" && POCKET_SET.has(a.pocket)) {
+        action.pocket = a.pocket as SetConstructionAction["pocket"];
+        hasAny = true;
+      }
+      if (typeof a.hem === "string" && HEM_SET.has(a.hem)) {
+        action.hem = a.hem as SetConstructionAction["hem"];
+        hasAny = true;
+      }
+      if (typeof a.cuffs === "string" && CUFF_SET.has(a.cuffs)) {
+        action.cuffs = a.cuffs as SetConstructionAction["cuffs"];
+        hasAny = true;
+      }
+      if (typeof a.yoke === "string" && YOKE_SET.has(a.yoke)) {
+        action.yoke = a.yoke as SetConstructionAction["yoke"];
+        hasAny = true;
+      }
+      if (a.stitching && typeof a.stitching === "object") {
+        const st = a.stitching as Record<string, unknown>;
+        const out: { style?: SetConstructionAction["stitching"] extends infer T ? T extends { style?: infer S } ? S : never : never; color?: string } = {};
+        if (typeof st.style === "string" && STITCH_SET.has(st.style)) out.style = st.style as NonNullable<SetConstructionAction["stitching"]>["style"];
+        if (isColor(st.color)) out.color = st.color as string;
+        if (out.style || out.color) {
+          action.stitching = out;
+          hasAny = true;
+        }
+      } else if (typeof a.stitching === "string" && STITCH_SET.has(a.stitching)) {
+        action.stitching = { style: a.stitching as NonNullable<SetConstructionAction["stitching"]>["style"] };
+        hasAny = true;
+      }
+      if (a.trim && typeof a.trim === "object") {
+        const tr = a.trim as Record<string, unknown>;
+        const out: { style?: NonNullable<SetConstructionAction["trim"]>["style"]; color?: string } = {};
+        if (typeof tr.style === "string" && TRIM_SET.has(tr.style)) out.style = tr.style as NonNullable<SetConstructionAction["trim"]>["style"];
+        if (isColor(tr.color)) out.color = tr.color as string;
+        if (out.style || out.color) {
+          action.trim = out;
+          hasAny = true;
+        }
+      } else if (typeof a.trim === "string" && TRIM_SET.has(a.trim)) {
+        action.trim = { style: a.trim as NonNullable<SetConstructionAction["trim"]>["style"] };
+        hasAny = true;
+      }
+      if (isColor(a.hardwareColor)) {
+        action.hardwareColor = a.hardwareColor as string;
+        hasAny = true;
+      }
+      if (!hasAny) {
+        return fail(index, "setConstruction needs at least one valid construction property.");
+      }
+      return ok(action);
+    }
+
+    case "addGarmentPart": {
+      if (typeof a.name !== "string" || a.name.trim() === "")
+        return fail(index, "addGarmentPart needs a non-empty name.");
+      const kind = a.kind === "panel" || a.kind === "stitch" || a.kind === "trim" ? a.kind : null;
+      if (!kind)
+        return fail(index, "addGarmentPart needs kind 'panel'|'stitch'|'trim'.");
+      if (!isSafeSvgPath(a.path))
+        return fail(index, "addGarmentPart needs a valid SVG path string starting with M.");
+      const action: AddGarmentPartAction = {
+        type,
+        name: a.name.trim().slice(0, 48),
+        kind,
+        path: a.path.trim(),
+      };
+      if (typeof a.id === "string" && a.id.trim()) action.id = a.id.trim().slice(0, 48);
+      if (a.view === "front" || a.view === "back" || a.view === "both") action.view = a.view;
+      if (a.clipTo === "torso" || a.clipTo === "sleeves" || a.clipTo === "garment" || a.clipTo === "none")
+        action.clipTo = a.clipTo;
+      if (isColor(a.color)) action.color = a.color as string;
+      if (isNum(a.strokeWidth)) action.strokeWidth = clamp(a.strokeWidth as number, 1, 16);
+      if (typeof a.dashed === "boolean") action.dashed = a.dashed;
+      return ok(action);
+    }
+
+    case "removeGarmentPart": {
+      if (typeof a.target !== "string" || a.target.trim() === "")
+        return fail(index, "removeGarmentPart needs a target id/name or 'all'.");
+      return ok({ type, target: a.target.trim() });
+    }
 
     case "setGarmentColor":
       if (!isColor(a.color))
@@ -292,9 +429,6 @@ function fail(index: number, msg: string): OneResult {
 }
 function isNum(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
-}
-function isGarment(v: unknown): boolean {
-  return typeof v === "string" && GARMENTS.has(v);
 }
 function isView(v: unknown): boolean {
   return typeof v === "string" && VIEWS.has(v);
