@@ -97,24 +97,26 @@ export function RightSidebar() {
         </div>
       </ScrollArea>
 
-      {/* Suggested prompts */}
-      <div className="shrink-0 px-4 pb-2">
-        <span className="mb-2 block font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-          Suggested
-        </span>
-        <div className="flex flex-col gap-1.5">
-          {SUGGESTED_PROMPTS.map((p) => (
-            <button
-              key={p}
-              disabled={busy}
-              onClick={() => submit(p)}
-              className="rounded-lg border border-border px-3 py-2 text-left text-[12px] text-foreground transition-colors hover:bg-accent disabled:opacity-50"
-            >
-              {p}
-            </button>
-          ))}
+      {/* Suggested prompts — hide once the first user message is sent */}
+      {!messages.some((m) => m.role === "user") && (
+        <div className="shrink-0 px-4 pb-2">
+          <span className="mb-2 block font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+            Suggested
+          </span>
+          <div className="flex flex-col gap-1.5">
+            {SUGGESTED_PROMPTS.map((p) => (
+              <button
+                key={p}
+                disabled={busy}
+                onClick={() => submit(p)}
+                className="rounded-lg border border-border px-3 py-2 text-left text-[12px] text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+              >
+                {p}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Input */}
       <div className="shrink-0 border-t border-border p-4">
