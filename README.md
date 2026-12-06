@@ -67,34 +67,34 @@ The LLM never mutates app state directly. Every turn runs through a typed **Lang
 
 ```mermaid
 flowchart LR
-  subgraph Client["Studio Frontend (Next.js 14 + Zustand)"]
+  subgraph Client["Studio Frontend (Next.js 14)"]
     UI["Chat + Live Garment Renders"]
-    Apply["applyActions() & Async Image Pipeline"]
+    Apply["Live Canvas Edits & Async Art Pipeline"]
     Check["Rule + Vision Self-Check"]
     UI --> API
     Apply --> Check
   end
 
   subgraph Backend["FastAPI + LangGraph Agent Backend"]
-    API["POST /api/agent/turn"]
-    RAG["1. retrieve_constraints"]
-    Plan["2. plan_actions (Multimodal LLM)"]
-    Val["3. validate_actions (21-Tool Gate)"]
-    Persist["4. persist_session"]
+    API["Agent Turn API"]
+    RAG["1. Retrieve Design Constraints"]
+    Plan["2. Multimodal Planning LLM"]
+    Val["3. Validate Tool Calls"]
+    Persist["4. Save Session State"]
     API --> RAG --> Plan --> Val
-    Val -- "validation error (retry)" --> Plan
+    Val -- "invalid (self-repair)" --> Plan
     Val -- "valid" --> Persist
     Persist --> Apply
   end
 
   subgraph Data["PostgreSQL 16 + pgvector"]
-    Vec[("design_constraints\nvector(384) RAG")]
-    Sess[("design_sessions\nJSONB State + Chat")]
+    Vec[("Apparel Constraints\nVector Store")]
+    Sess[("Design Sessions\nGarment JSON + Chat")]
   end
 
-  subgraph External["External Agents"]
+  subgraph External["External AI Clients"]
     MCPClients["OpenCode / Claude / Cursor"]
-    MCP["FastMCP Server\n(mcp_server.py)"]
+    MCP["MCP Design Tools Server"]
     MCPClients <--> MCP
   end
 
