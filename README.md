@@ -12,7 +12,7 @@
 
 **Multimodal agentic clothing designer.** Turns natural language and live garment renders into structured garment JSON, applies edits via 21 validated tool calls, orchestrates multi-step workflows with **LangGraph**, retrieves apparel design constraints with **pgvector RAG**, persists sessions in **PostgreSQL**, and exposes garment design tools over **MCP**.
 
-![Demo: generate art for the back, add varsity text under it, then ask for three colorways and click through them](docs/demo.gif)
+<img src="docs/demo.gif" alt="Loading demo: generate art for the back, add varsity text under it, then ask for three colorways and click through them" width="100%" />
 
 <p align="center"><sub>One live session: generate back art → add text under it "in a varsity font" → "give me 3 colorways" → click through them, with the self-check reviewing each step.<br>Claude Haiku 5.5 drives the tool calls and Gemini 3.1 Flash Image draws the art, both via OpenRouter.</sub></p>
 
@@ -102,7 +102,7 @@ When built-in parameters aren't enough, the assistant authors **custom garment c
 
 The garment is a set of dynamic named panels (`body`, `sleeves`, `cuffs`, `hood`, `collar`, `yoke`, `placket`, `waistband`, `pocket`, `drawstrings`) that the AI and the editor color separately. Ask for colorways and the agent defines each one completely in a single `createColorway` tool call so you can click between them.
 
-![Asking for three colorways, then switching between them](docs/colorways.gif)
+<img src="docs/colorways.gif" alt="Loading demo: asking for three colorways, then switching between them" loading="lazy" width="100%" />
 
 ![Three AI-made colorways of the same hoodie](docs/colorways.png)
 
@@ -112,7 +112,7 @@ The garment is a set of dynamic named panels (`body`, `sleeves`, `cuffs`, `hood`
 
 Ten apparel fonts, from varsity block letters to blackletter. Describe a mood and the agent picks the font ("make it look varsity" → Graduate, "hand-drawn" → Permanent Marker), re-fitting the text to the new font's real width. Exports embed the exact font files so PNGs and printable design sheets match the canvas.
 
-![Asking for varsity, hand-drawn, luxury and gothic looks, then picking fonts by hand](docs/fonts.gif)
+<img src="docs/fonts.gif" alt="Loading demo: asking for varsity, hand-drawn, luxury and gothic looks, then picking fonts by hand" loading="lazy" width="100%" />
 
 ![The same text in all ten fonts](docs/fonts.png)
 
@@ -120,7 +120,7 @@ Ten apparel fonts, from varsity block letters to blackletter. Describe a mood an
 
 The image model is told the garment, fabric color, and placement, returning artwork on a flat key background that the app cuts away client-side (edge flood fill with soft edges so enclosed interior details survive). Artwork is trimmed, placed at its true aspect ratio, and can be rotated or restored from the original.
 
-![Generating art on a navy hoodie, restoring and removing its background, then asking to tilt it](docs/blend.gif)
+<img src="docs/blend.gif" alt="Loading demo: generating art on a navy hoodie, restoring and removing its background, then asking to tilt it" loading="lazy" width="100%" />
 
 ![Raw generation vs background removed, and art designed for a light fabric](docs/blend.png)
 
@@ -128,7 +128,7 @@ The image model is told the garment, fabric color, and placement, returning artw
 
 Any text or artwork can be printed or **embroidered**. Embroidered art is designed for stitching from the start, reduced to a flat thread palette, and rendered with a stitched satin-sheen filter identical on the canvas and in exports. Production checks enforce thread count and minimum stitchable sizes, and the design sheet lists exact thread colors for a digitizer.
 
-![Asking for an embroidered crest and embroidered text, then toggling the crest between print and embroidery](docs/embroidery.gif)
+<img src="docs/embroidery.gif" alt="Loading demo: asking for an embroidered crest and embroidered text, then toggling the crest between print and embroidery" loading="lazy" width="100%" />
 
 ![The same crest printed vs embroidered, and embroidered text](docs/embroidery.png)
 
@@ -136,7 +136,7 @@ Any text or artwork can be printed or **embroidered**. Embroidered art is design
 
 Every chat turn carries a live render of the garment (each side with content, real fonts, panels, and construction) alongside the structured JSON snapshot. The multimodal model knows what artwork actually looks like — pulling matching colors for cuffs, yokes, and typography and keeping text off focal points.
 
-![Asking it to describe the generated art, then to match the cuffs and text to it](docs/sees.gif)
+<img src="docs/sees.gif" alt="Loading demo: asking it to describe the generated art, then to match the cuffs and text to it" loading="lazy" width="100%" />
 
 ![It describes the art it sees, then designs around it](docs/sees.png)
 
@@ -144,7 +144,7 @@ Every chat turn carries a live render of the garment (each side with content, re
 
 After every AI turn that changes the design, a **self-check** renders the garment and inspects it with both deterministic production checks (WCAG contrast, overlaps, zipper collisions, off-print placement, tiny text, embroidery limits) and a vision reviewer. Corrective tool calls are validated like any edit and rolled back automatically if they worsen the rule checks.
 
-![Generating a tiger for the front: it lands on the existing text, then the self-check spots the collision and fixes the layout](docs/selfcheck.gif)
+<img src="docs/selfcheck.gif" alt="Loading demo: generating a tiger for the front, then the self-check spots the collision and fixes the layout" loading="lazy" width="100%" />
 
 ![The design after the AI turn vs after the self-check](docs/selfcheck.png)
 
