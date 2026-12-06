@@ -1,9 +1,11 @@
 "use client";
 
-import { useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import type { DesignState } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { useDesignStore } from "@/lib/store/designStore";
+import { useAgentStore } from "@/lib/store/agentStore";
 import { exportDesignJson, readDesignFile } from "@/lib/export";
 import { ExportMenu } from "./ExportMenu";
 
@@ -110,6 +112,7 @@ export function TopBar() {
           onChange={handleImportFile}
           className="hidden"
         />
+        <SessionsMenu />
         <Button variant="ghost" size="sm" onClick={handleImportClick}>
           Import
         </Button>
@@ -174,5 +177,125 @@ function RedoIcon() {
       <path d="m15 14 5-5-5-5" />
       <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13" />
     </svg>
+  );
+}
+
+interface SavedSession {
+  id: string;
+  title: string;
+  design: DesignState;
+  updatedAt: string;
+}
+
+/** PostgreSQL-backed session switcher (save / load / delete via FastAPI backend). */
+function SessionsMenu() {
+  const design = useDesignStore((s) => s.design);
+  const loadDesign = useDesignStore((s) => s.loadDesign);
+  const messages = useAgentStore((s) => s.messages);
+  const [open, setOpen] = useState(false);
+  const [sessions, setSessions] = useState<SavedSession[]>([]);
+  const [title, setTitle] = useState("");
+  const [status, setStatus] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setStatus("Loading…");
+    fetch("/api/sessions")
+      .then(async (r) => {
+        if (!r.ok) throw new Error((await r.json()).error || "Backend offline");
+        return r.json() as Promise<SavedSession[]>;
+      })
+      .then((list) => {
+        setSessions(list);
+        setStatus(null);
+      })
+      .catch(() => setStatus("Start PostgreSQL backend via docker compose to persist sessions."));
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDocClick(e: MouseEvent) {
+      if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [open]);
+
+  async function saveSession() {
+    const clean = title.trim() || `${design.garment} design`;
+    setStatus("Saving…");
+    try {
+      const res = await fetch("/api/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: clean, design, messages }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error || "Save failed");
+      const created = (await res.json()) as SavedSession;
+      setSessions((prev) => [created, ...prev.filter((s) => s.id !== created.id)]);
+      setTitle("");
+      setStatus(null);
+    } catch (err) {
+      setStatus((err as Error).message);
+    }
+  }
+
+  async function removeSession(id: string) {
+    await fetch(`/api/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
+    setSessions((prev) => prev.filter((s) => s.id !== id));
+  }
+
+  return (
+    <div ref={containerRef} className="relative">
+      <Button variant="ghost" size="sm" onClick={() => setOpen((v) => !v)}>
+        Sessions
+      </Button>
+      {open && (
+        <div className="absolute right-0 top-10 z-50 w-72 rounded-lg border border-border bg-surface p-3 shadow-xl">
+          <div className="mb-2 flex gap-1.5">
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && void saveSession()}
+              placeholder="Session title"
+              className="h-7 min-w-0 flex-1 rounded border border-border bg-transparent px-2 text-xs outline-none focus-visible:border-ring/60"
+            />
+            <Button size="sm" className="h-7 px-2.5 text-xs" onClick={() => void saveSession()}>
+              Save DB
+            </Button>
+          </div>
+          {status && <p className="py-1.5 text-[11px] text-muted-foreground">{status}</p>}
+          {!status && sessions.length === 0 && (
+            <p className="py-1.5 text-[11px] text-muted-foreground">No saved sessions yet.</p>
+          )}
+          <div className="flex max-h-56 flex-col gap-1 overflow-y-auto">
+            {sessions.map((s) => (
+              <div
+                key={s.id}
+                className="flex items-center gap-2 rounded border border-border px-2 py-1.5 text-xs hover:bg-accent"
+              >
+                <button
+                  onClick={() => {
+                    loadDesign(s.design);
+                    setOpen(false);
+                  }}
+                  className="flex-1 truncate text-left"
+                >
+                  {s.title}
+                </button>
+                <button
+                  onClick={() => void removeSession(s.id)}
+                  className="text-muted-foreground hover:text-foreground"
+                  aria-label={`Delete ${s.title}`}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

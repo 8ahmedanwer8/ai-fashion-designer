@@ -20,19 +20,12 @@ import { renderParts, sanitizeRenders } from "@/lib/server/renders";
  * The API key never reaches the browser.
  */
 export async function POST(req: Request) {
-  const cfg = agentConfig();
-  if (!cfg) {
-    return NextResponse.json(
-      { error: "No AGENT_API_KEY or OPENROUTER_API_KEY configured." },
-      { status: 501 },
-    );
-  }
-
   let body: {
     message?: string;
     design?: DesignState;
     history?: unknown;
     renders?: unknown;
+    sessionId?: string;
   };
   try {
     body = await req.json();
@@ -49,6 +42,41 @@ export async function POST(req: Request) {
   }
 
   const renders = sanitizeRenders(body.renders);
+
+  // When the FastAPI + LangGraph + pgvector backend is configured, route the
+  // turn through the LangGraph state graph (RAG constraint retrieval, validation
+  // self-repair, and PostgreSQL session persistence).
+  const backendUrl = process.env.BACKEND_URL?.replace(/\/+$/, "");
+  if (backendUrl) {
+    try {
+      const upstream = await fetch(`${backendUrl}/api/agent/turn`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message,
+          design,
+          designSummary: describeDesign(design),
+          systemPrompt: buildSystemPrompt(),
+          history: Array.isArray(body.history) ? body.history : [],
+          renders,
+          sessionId: body.sessionId ?? null,
+        }),
+      });
+      if (upstream.ok) {
+        return NextResponse.json(await upstream.json());
+      }
+    } catch {
+      // Fall through to the direct Next.js LLM route if backend is offline.
+    }
+  }
+
+  const cfg = agentConfig();
+  if (!cfg) {
+    return NextResponse.json(
+      { error: "No AGENT_API_KEY or OPENROUTER_API_KEY configured." },
+      { status: 501 },
+    );
+  }
   const messages: ChatMessage[] = [
     { role: "system", content: buildSystemPrompt() },
     // Recent conversation, so follow-ups like "make it bigger" resolve.
