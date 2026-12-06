@@ -4,7 +4,7 @@ import { MockProvider } from "./providers/mockProvider";
 import { RemoteProvider } from "./providers/remoteProvider";
 import { validateActions } from "./validateActions";
 import { applyActions, placeGeneratedImage } from "./applyActions";
-import type { DesignAction, GenerateGraphicAction } from "./actions";
+import type { DesignAction, GenerateGraphicAction, RetrievedConstraint } from "./actions";
 import { getImageProvider } from "./image";
 import { buildImagePrompt } from "./image/imagePrompt";
 import { findArea } from "./printAreas";
@@ -30,6 +30,8 @@ export interface AgentTurnResult {
   rawActionCount: number;
   /** The validated tool calls the model emitted this turn (for UI display). */
   actions: DesignAction[];
+  /** pgvector RAG design constraints retrieved for this turn (when backend is active). */
+  constraintsUsed?: RetrievedConstraint[];
   /** Generation requests deferred to the async image pipeline. */
   pendingGenerations: GenerateGraphicAction[];
 }
@@ -67,6 +69,7 @@ export async function runAgentTurn(
 ): Promise<AgentTurnResult> {
   let reply: string;
   let rawActions: unknown;
+  let constraintsUsed: RetrievedConstraint[] | undefined;
 
   try {
     const response = await getProvider().generateActions(
@@ -76,6 +79,7 @@ export async function runAgentTurn(
     );
     reply = response.reply;
     rawActions = response.actions;
+    constraintsUsed = response.constraintsUsed;
   } catch (err) {
     return {
       reply: `The assistant failed: ${(err as Error).message}`,
@@ -110,6 +114,7 @@ export async function runAgentTurn(
     validationErrors: errors,
     rawActionCount: Array.isArray(rawActions) ? rawActions.length : 0,
     actions: valid,
+    ...(constraintsUsed?.length ? { constraintsUsed } : {}),
     pendingGenerations,
   };
 }

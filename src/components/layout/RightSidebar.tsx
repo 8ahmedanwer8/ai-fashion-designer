@@ -17,10 +17,10 @@ import { cn } from "@/lib/utils";
  * that were actually applied to the canvas.
  */
 const SUGGESTED_PROMPTS = [
-  "Generate a chrome cyberpunk cricket logo for the back",
+  "Design a forest green varsity jacket with cream raglan sleeves",
+  "Make a boxy tan workwear chore shirt with gold contrast stitching",
   "Make this a black hoodie with a small left chest logo",
-  "Move the logo higher",
-  "Make the design more minimal",
+  "Give me 3 colorways for this garment",
   "Change the hoodie to cream and make the text black",
 ];
 
@@ -181,6 +181,25 @@ function MessageBubble({ message }: { message: ChatMessage }) {
       >
         {message.text}
       </div>
+
+      {/* pgvector RAG design constraints retrieved by LangGraph */}
+      {!isUser && message.constraintsUsed && message.constraintsUsed.length > 0 && (
+        <details className="group max-w-[90%] rounded-lg border border-cyan-500/25 bg-cyan-500/5 px-3 py-2">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 font-mono text-[9px] font-bold uppercase tracking-wide text-cyan-400 [&::-webkit-details-marker]:hidden">
+            <span className="transition-transform group-open:rotate-90">›</span>
+            rag constraints ({message.constraintsUsed.length})
+          </summary>
+          <div className="mt-2 flex flex-col gap-1">
+            {message.constraintsUsed.map((c) => (
+              <div key={c.slug} className="font-mono text-[10px] leading-relaxed text-foreground/80">
+                <span className="text-cyan-400">• </span>
+                <span className="font-semibold">{c.title}</span>
+                <span className="ml-1 text-[9px] text-muted-foreground">[{c.category}]</span>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
 
       {/* Raw tool calls the model emitted (agent transparency) */}
       {!isUser && message.toolCalls && message.toolCalls.length > 0 && (

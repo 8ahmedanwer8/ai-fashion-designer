@@ -47,6 +47,7 @@ export class RemoteProvider implements AgentProvider {
     return {
       reply: typeof data.reply === "string" ? data.reply : "",
       actions: Array.isArray(data.actions) ? data.actions : [],
+      ...(Array.isArray(data.constraintsUsed) ? { constraintsUsed: data.constraintsUsed } : {}),
     };
   }
 }

@@ -4,7 +4,7 @@ import { asOneUndoStep, useDesignStore } from "@/lib/store/designStore";
 import { getAgentProviderId, runAgentTurn, runGeneration } from "@/lib/agent/runtime";
 import { runSelfCheck } from "@/lib/agent/review";
 import { settleJobs } from "@/lib/agent/jobs";
-import type { DesignAction } from "@/lib/agent/actions";
+import type { DesignAction, RetrievedConstraint } from "@/lib/agent/actions";
 import type { ChatTurn } from "@/lib/agent/providers/types";
 
 export interface ChatMessage {
@@ -13,6 +13,8 @@ export interface ChatMessage {
   text: string;
   /** The validated tool calls the model emitted this turn (assistant only). */
   toolCalls?: DesignAction[];
+  /** pgvector RAG design constraints retrieved for this turn (assistant only). */
+  constraintsUsed?: RetrievedConstraint[];
   /** Per-turn summary of actions the assistant applied (assistant only). */
   appliedSummaries?: string[];
   /** Validation problems for that turn, if any. */
@@ -48,7 +50,7 @@ const newId = () => `msg_${msgId++}`;
 const greeting: ChatMessage = {
   id: "msg_greeting",
   role: "assistant",
-  text: "Hi — tell me what to design. Try \"make this a black hoodie with a small left chest logo\", \"add bold text on the back\", or \"generate a chrome cyberpunk cricket logo for the back\".",
+  text: "Hi — tell me what to design. Try \"design a forest green varsity jacket with cream raglan sleeves\", \"make a boxy tan workwear chore shirt with contrast stitching\", or \"give me 3 colorways\".",
 };
 
 export const useAgentStore = create<AgentStore>((set, get) => ({
@@ -96,6 +98,7 @@ async function runTurn(trimmed: string): Promise<void> {
     role: "assistant",
     text: result.reply,
     toolCalls: result.actions,
+    ...(result.constraintsUsed?.length ? { constraintsUsed: result.constraintsUsed } : {}),
     appliedSummaries: result.appliedSummaries,
     errors: result.validationErrors.length ? result.validationErrors : undefined,
     generating: hasGeneration,

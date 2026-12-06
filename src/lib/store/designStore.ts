@@ -85,7 +85,7 @@ const initialDesign: DesignState = {
       id: "element_seed_1",
       type: "text",
       view: "front",
-      text: "SAMPLE TEXT",
+      text: "YOUR TEXT",
       x: 195,
       y: 348, // centered in the hoodie's front-center print area
       width: 210,

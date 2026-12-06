@@ -292,12 +292,22 @@ export type DesignAction =
   | AddPlaceholderGraphicAction
   | GenerateGraphicAction;
 
+/** A pgvector RAG design constraint retrieved during a LangGraph turn. */
+export interface RetrievedConstraint {
+  slug: string;
+  category: string;
+  title: string;
+  score?: number;
+}
+
 /** What a provider returns for one user turn. */
 export interface AgentResponse {
   /** Natural-language reply shown in the chat. */
   reply: string;
   /** Structured actions to apply to the design. */
   actions: DesignAction[];
+  /** Apparel design constraints retrieved via pgvector RAG (when backend is active). */
+  constraintsUsed?: RetrievedConstraint[];
 }
 
 /** The full list of action type names (for prompts / docs / validation). */

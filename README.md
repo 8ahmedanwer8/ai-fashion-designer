@@ -65,23 +65,43 @@ Open `http://localhost:3000`. Try: *"design a forest green varsity jacket with c
 
 The LLM never mutates app state directly. Every turn runs through a typed **LangGraph** workflow backed by **pgvector** design-constraint retrieval, strict tool validation, and **PostgreSQL** persistence:
 
-```
-  User / Render PNGs ──▶ FastAPI (/api/agent/turn) ──▶ LangGraph StateGraph
-                                                             │
-                    ┌────────────────────────────────────────┤
-                    ▼                                        │
-         1. retrieve_constraints (pgvector cosine RAG)       │
-                    │  apparel rules, recipes, limits        │
-                    ▼                                        │
-         2. plan_actions (multimodal vision LLM) ◀───────────┘ (self-repair on
-                    │  strict JSON + 21 tool calls              validation error)
-                    ▼
-         3. validate_actions (schema + safe SVG path gate)
-                    │
-                    ▼
-         4. persist_session (PostgreSQL JSONB) ──▶ Client applyActions() / Async Image Pipeline
-                                                             │
-                                                   Visual + Rule Self-Check
+```mermaid
+flowchart LR
+  subgraph Client["Studio Frontend (Next.js 14 + Zustand)"]
+    UI["Chat + Live Garment Renders"]
+    Apply["applyActions() & Async Image Pipeline"]
+    Check["Rule + Vision Self-Check"]
+    UI --> API
+    Apply --> Check
+  end
+
+  subgraph Backend["FastAPI + LangGraph Agent Backend"]
+    API["POST /api/agent/turn"]
+    RAG["1. retrieve_constraints"]
+    Plan["2. plan_actions (Multimodal LLM)"]
+    Val["3. validate_actions (21-Tool Gate)"]
+    Persist["4. persist_session"]
+    API --> RAG --> Plan --> Val
+    Val -- "validation error (retry)" --> Plan
+    Val -- "valid" --> Persist
+    Persist --> Apply
+  end
+
+  subgraph Data["PostgreSQL 16 + pgvector"]
+    Vec[("design_constraints\nvector(384) RAG")]
+    Sess[("design_sessions\nJSONB State + Chat")]
+  end
+
+  subgraph External["External Agents"]
+    MCPClients["OpenCode / Claude / Cursor"]
+    MCP["FastMCP Server\n(mcp_server.py)"]
+    MCPClients <--> MCP
+  end
+
+  RAG <--> Vec
+  Persist --> Sess
+  MCP <--> Vec
+  MCP <--> Sess
 ```
 
 - **pgvector RAG (`backend/app/rag.py`):** Seeds and indexes apparel design constraints (WCAG ink contrast, full-zip/pocket print clearance, embroidery thread/detail limits, and cut-and-sew construction recipes) in PostgreSQL `vector(384)` columns, retrieving the top-K constraints per turn via cosine distance.
