@@ -438,7 +438,7 @@ function detectAddText(msg: string, original: string): DesignAction | null {
   const quoted = original.match(/["'“”']([^"'“”']+)["'“”']/);
   const sayMatch = original.match(/(?:say|saying|that says|reads?)\s+(.+)$/i);
   const text = (quoted?.[1] || sayMatch?.[1] || "NEW TEXT")
-    // "... CYBER XI in a varsity font" → "CYBER XI"
+    // "... SAMPLE TEXT in a varsity font" → "SAMPLE TEXT"
     .replace(/\s+(?:in|with|using)\s+(?:a|an|the)?\s*[\w\s-]*?\b(?:font|type|typeface|lettering|style)\b.*$/i, "")
     .replace(/\s+(?:on|for)\s+the\s+(?:back|front|chest)\b.*$/i, "")
     .trim()

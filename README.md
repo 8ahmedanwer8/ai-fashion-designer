@@ -1,5 +1,11 @@
 # ThreadCraft AI
 
+![Next.js](https://img.shields.io/badge/Next.js_14-000000?style=flat&logo=next.js&logoColor=white)
+![React](https://img.shields.io/badge/React_18-20232A?style=flat&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat&logo=tailwindcss&logoColor=white)
+![Zustand](https://img.shields.io/badge/Zustand-443E38?style=flat)
+
 **Design garments by chatting.** An AI design studio where the assistant edits a live canvas through validated tool calls, so everything it makes stays a real, editable design element instead of a flat AI image.
 
 ![Demo: generate art for the back, add varsity text under it, then ask for three colorways and click through them](docs/demo.gif)
